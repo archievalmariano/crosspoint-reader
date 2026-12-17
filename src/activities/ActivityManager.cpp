@@ -10,6 +10,7 @@
 #include <VectorFontSupport.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "Activity.h"
 #include "CrossPointSettings.h"
@@ -494,6 +495,12 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
   auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh);
   if (!home) {
+    if (!currentActivity) {
+      // Nothing left to stay on (the last screen was popped): fail as an
+      // unchecked allocation always has here, so the device restarts.
+      LOG_ERR("ACT", "OOM: Home activity with no current activity; restarting");
+      abort();
+    }
     LOG_ERR("ACT", "OOM: Home activity; staying on current activity");
     return;
   }

@@ -275,15 +275,14 @@ void SettingsActivity::activateIndex(const int index) {
   requestUpdate();
 }
 
+// Callers hold the render lock: the render task may be drawing these rows, or
+// drawing with the theme object that reload() replaces.
 void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr) {
   // Theme changes take effect immediately, on this screen — reload the theme
   // and re-derive the app's tokens so the very next repaint is in the new look.
   if (valuePtr != &CrossPointSettings::uiTheme) {
     return;
   }
-  // Runs on the input task: the render task may be drawing with the old theme
-  // object, which reload() destroys.
-  RenderLock lock;
   UITheme::getInstance().reload();
   // Re-derive the shared tokens for the new look; the gate stays closed until
   // the repaint that rebuilds the interaction table in the new layout.
@@ -324,6 +323,7 @@ void SettingsActivity::toggleSelectedSetting() {
                          SETTINGS.*valuePtr = idx;
                          syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
                          SETTINGS.saveToFile();
+                         RenderLock lock;
                          rebuildSettings();
                          applyUiSettingChange(valuePtr);
                        });
@@ -343,6 +343,7 @@ void SettingsActivity::toggleSelectedSetting() {
         valueSetter(idx);
         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
         SETTINGS.saveToFile();
+        RenderLock lock;
         rebuildSettings();
         if (uiThemeChanged) applyUiSettingChange(&CrossPointSettings::uiTheme);
       };
@@ -615,6 +616,7 @@ void SettingsActivity::toggleSelectedSetting() {
   syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
   SETTINGS.saveToFile();
   const auto valuePtr = setting.valuePtr;  // rebuildSettings() replaces `setting`
+  RenderLock lock;
   rebuildSettings();
   applyUiSettingChange(valuePtr);
   // Rows can appear/disappear with a change (e.g. the footnote-back toggle).

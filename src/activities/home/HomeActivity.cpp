@@ -721,7 +721,7 @@ void HomeActivity::enterPdaHome() {
   // Focus: Home's last-selected entry, however Home was re-entered; else the
   // entry Home was opened for; else the card on button boards (touch boards
   // rest with no focus).
-  int focus = activityManager.homeRoute().restoreFocus(pda.layout, pda.card);
+  int focus = activityManager.homeRoute().restoreFocus(pda.layout, pda.card, pda.service);
   if (focus == pda_home::NONE) {
     int cell = -1;
     switch (initialMenuItem) {
@@ -758,28 +758,36 @@ void HomeActivity::enterPdaHome() {
   }
   if (focus == pda_home::NONE && !pda.touch) focus = pda.card ? pda_home::CARD : 0;
   pda.setFocus(focus);
-  pdaArmed = false;
+  pdaButtonsArmed = false;
+  pdaTouchArmed = false;
   requestUpdate();
 }
 
-bool HomeActivity::pdaInputArmed() {
-  // A new screen visit (an overlay closed over Home) disarms until Home paints
-  // again and everything held is released.
+HomeActivity::PdaInputOwnership HomeActivity::ownPdaInput() {
+  // A new screen visit (an overlay closed over Home) disarms both channels
+  // until Home paints again.
   const uint32_t visit = activityManager.visit();
-  if (pdaArmed && pdaArmedVisit == visit) return true;
-  pdaArmed = false;
-  if (!activityManager.isForegroundHomeShown()) return false;
-  for (const auto button : HELD_BUTTONS) {
-    if (mappedInput.isPressed(button)) return false;
+  if (pdaArmedVisit != visit) {
+    pdaButtonsArmed = false;
+    pdaTouchArmed = false;
   }
-  int x = 0;
-  int y = 0;
-  if (mappedInput.isScreenTouchHeld(x, y)) return false;
-  // Arm on a frame with nothing held; its release edges belong to the press
-  // that started before this visit, so this frame is consumed.
-  pdaArmed = true;
+  if (!activityManager.isForegroundHomeShown()) return {false, false};
   pdaArmedVisit = visit;
-  return false;
+  // A channel arms on a frame with nothing of its own held or pending. That
+  // frame's edges belong to input that began before this visit, so a channel
+  // is usable only from the frame after it arms.
+  const PdaInputOwnership usable{pdaButtonsArmed, pdaTouchArmed};
+  if (!pdaButtonsArmed) {
+    bool busy = mappedInput.isPowerClickPending();
+    for (const auto button : HELD_BUTTONS) busy = busy || mappedInput.isPressed(button);
+    pdaButtonsArmed = !busy;
+  }
+  if (!pdaTouchArmed) {
+    int x = 0;
+    int y = 0;
+    pdaTouchArmed = !mappedInput.isScreenTouchHeld(x, y);
+  }
+  return usable;
 }
 
 void HomeActivity::resumePdaBook() {
@@ -796,7 +804,7 @@ void HomeActivity::activatePdaFocus() {
   }
   if (!pda_home::focusable(pda.layout, focus)) return;
   const auto& cell = pda.layout.cells[focus];
-  activityManager.homeRoute().rememberCell(cell);
+  activityManager.homeRoute().rememberCell(cell, pda.service);
   switch (cell.kind) {
     case pda_home::CellKind::Library:
       onLibraryOpen();
@@ -833,26 +841,29 @@ void HomeActivity::activatePdaFocus() {
 }
 
 void HomeActivity::loopPdaHome() {
-  if (!pdaInputArmed()) return;
+  const auto own = ownPdaInput();
 
-  int tapX = 0;
-  int tapY = 0;
-  if (mappedInput.wasScreenTapped(tapX, tapY)) {
-    const int hit = PdaHomeUi(renderer, pda).hitTest(tapX, tapY);
-    if (hit != pda_home::NONE) {
-      haptic_feedback::touchAction();
-      pda.setFocus(hit);
-      activatePdaFocus();
+  if (own.touch) {
+    int tapX = 0;
+    int tapY = 0;
+    if (mappedInput.wasScreenTapped(tapX, tapY)) {
+      const int hit = PdaHomeUi(renderer, pda).hitTest(tapX, tapY);
+      if (hit != pda_home::NONE) {
+        haptic_feedback::touchAction();
+        pda.setFocus(hit);
+        activatePdaFocus();
+      }
+      return;
     }
-    return;
+    // Vertical swipes move a row, like the side buttons.
+    const auto swipe = mappedInput.wasSwipe();
+    if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+      pda.stepRow(swipe == MappedInputManager::SwipeDir::Up ? +1 : -1);
+      requestUpdate();
+      return;
+    }
   }
-  // Vertical swipes move a row, like the side buttons.
-  const auto swipe = mappedInput.wasSwipe();
-  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    pda.stepRow(swipe == MappedInputManager::SwipeDir::Up ? +1 : -1);
-    requestUpdate();
-    return;
-  }
+  if (!own.buttons) return;
 
   // Back is otherwise unused on Home: it resumes the most recent book.
   if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading) {

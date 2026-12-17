@@ -9,6 +9,7 @@
 #include "UiThemeChoice.h"
 #include "activities/home/HomeSlots.h"
 #include "components/icons/pdaIcons.h"
+#include "util/PowerButtonClickInput.h"
 
 namespace {
 
@@ -330,19 +331,19 @@ TEST(PdaHomeFocus, TheLaunchedCellIsFocusedHoweverHomeIsReentered) {
   const int gotoCell = pda_home::cellForApp(layout, AppId::Goto);
   ASSERT_GE(gotoCell, 0);
   pda_home::ReturnRoute route;
-  route.rememberCell(layout.cells[gotoCell]);
+  route.rememberCell(layout.cells[gotoCell], Service::None);
   route.launchedFromHome(AppId::Goto);
   route.arrived();
-  EXPECT_EQ(route.restoreFocus(layout, true), gotoCell);
+  EXPECT_EQ(route.restoreFocus(layout, true, Service::None), gotoCell);
 }
 
 TEST(PdaHomeFocus, AnAppOpenedThroughAppsFocusesTheAppsCell) {
   const Layout layout = layoutFor(X4_GD, Service::None);
   const int appsCell = pda_home::cellForKind(layout, CellKind::Apps);
   pda_home::ReturnRoute route;
-  route.rememberCell(layout.cells[appsCell]);
+  route.rememberCell(layout.cells[appsCell], Service::None);
   route.launchedFromApps();
-  EXPECT_EQ(route.restoreFocus(layout, true), appsCell);
+  EXPECT_EQ(route.restoreFocus(layout, true, Service::None), appsCell);
 }
 
 TEST(PdaHomeFocus, TheRememberedCellFollowsItsContentNotItsPosition) {
@@ -353,17 +354,45 @@ TEST(PdaHomeFocus, TheRememberedCellFollowsItsContentNotItsPosition) {
   ASSERT_GE(calendar, 0);
   ASSERT_LT(pda_home::cellForApp(with, AppId::Calendar), 0);
   pda_home::ReturnRoute route;
-  route.rememberCell(without.cells[calendar]);
-  EXPECT_EQ(route.restoreFocus(with, true), pda_home::NONE);
+  route.rememberCell(without.cells[calendar], Service::None);
+  EXPECT_EQ(route.restoreFocus(with, true, Service::Opds), pda_home::NONE);
+}
+
+TEST(PdaHomeFocus, ARememberedServiceDoesNotMatchItsReplacement) {
+  // Codex M-07 (round 3): OPDS remembered, then Plugins takes the cell.
+  const Layout opds = layoutFor(X4_GD, Service::Opds);
+  const Layout plugins = layoutFor(X4_GD, Service::Plugins);
+  const int cell = pda_home::cellForKind(opds, CellKind::Service);
+  ASSERT_GE(cell, 0);
+  pda_home::ReturnRoute route;
+  route.rememberCell(opds.cells[cell], Service::Opds);
+  EXPECT_EQ(route.restoreFocus(opds, true, Service::Opds), cell);
+  EXPECT_EQ(route.restoreFocus(plugins, true, Service::Plugins), pda_home::NONE);
 }
 
 TEST(PdaHomeFocus, TheCardIsRememberedOnlyWhileThereIsABook) {
   const Layout layout = layoutFor(X4_GD, Service::None);
   pda_home::ReturnRoute route;
-  EXPECT_EQ(route.restoreFocus(layout, true), pda_home::NONE);  // nothing yet
+  EXPECT_EQ(route.restoreFocus(layout, true, Service::None), pda_home::NONE);  // nothing yet
   route.rememberCard();
-  EXPECT_EQ(route.restoreFocus(layout, true), pda_home::CARD);
-  EXPECT_EQ(route.restoreFocus(layout, false), pda_home::NONE);
+  EXPECT_EQ(route.restoreFocus(layout, true, Service::None), pda_home::CARD);
+  EXPECT_EQ(route.restoreFocus(layout, false, Service::None), pda_home::NONE);
+}
+
+// ---- Input ownership: a Power click still being classified ----------------
+
+TEST(PdaHomeInput, APowerClickIsPendingUntilItsSingleClickIsEmitted) {
+  // Codex M-01 (round 3): the click is released on Apps, Home appears, and the
+  // single click is emitted 500 ms later. Home arms only once nothing is pending,
+  // on the frame that emits it, and skips that frame.
+  PowerButtonClickInput click;
+  EXPECT_EQ(click.update(1000, true, false, 50), PowerButtonClickInput::Click::None);
+  EXPECT_EQ(click.update(1060, false, true, 60), PowerButtonClickInput::Click::None);
+  EXPECT_TRUE(click.isPending());
+  EXPECT_EQ(click.update(1300, false, false, 0), PowerButtonClickInput::Click::None);
+  EXPECT_TRUE(click.isPending());
+  EXPECT_EQ(click.update(1600, false, false, 0), PowerButtonClickInput::Click::Single);
+  EXPECT_FALSE(click.isPending());
 }
 
 // ---- Icons: the generated header decodes to the approved pixels -----------

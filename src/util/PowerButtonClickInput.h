@@ -38,6 +38,8 @@ class PowerButtonClickInput {
   }
 
   void reset() { pending = false; }
+  // A first click is waiting to become a single or double click.
+  bool isPending() const { return pending; }
 
  private:
   bool pending = false;

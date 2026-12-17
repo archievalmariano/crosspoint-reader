@@ -175,15 +175,18 @@ class ReturnRoute {
     remembered = Remembered::Card;
     cell = Cell{};
   }
-  void rememberCell(const Cell& value) {
+  // `service` is Home's service, so a remembered OPDS cell doesn't match Plugins.
+  void rememberCell(const Cell& value, const Service service) {
     remembered = Remembered::Cell;
     cell = value;
+    cellService = value.kind == CellKind::Service ? service : Service::None;
   }
   // The entry's index in `layout`, CARD, or NONE when nothing is remembered or
   // the entry is no longer on Home (e.g. the service changed).
-  int restoreFocus(const Layout& layout, const bool hasCard) const {
+  int restoreFocus(const Layout& layout, const bool hasCard, const Service service) const {
     if (remembered == Remembered::Card) return hasCard ? CARD : NONE;
     if (remembered != Remembered::Cell) return NONE;
+    if (cell.kind == CellKind::Service && cellService != service) return NONE;
     for (int i = 0; i < CELLS; ++i) {
       if (layout.cells[i].kind == cell.kind && layout.cells[i].app == cell.app) return i;
     }
@@ -195,6 +198,7 @@ class ReturnRoute {
   AppId homeApp = AppId::None;
   Remembered remembered = Remembered::Nothing;
   Cell cell{};
+  Service cellService = Service::None;
 };
 
 // goToApps(app): an app's top-level Back. Each attempt returns true once its

@@ -135,6 +135,9 @@ class MappedInputManager {
     homeButtonInput.reset();
     deferredHomeAction = HomeButtonAction::Ignore;
   }
+  // A Power click is still being classified (single or double): its action
+  // has not been emitted yet.
+  bool isPowerClickPending() const { return powerButtonClickInput.isPending(); }
   bool wasMenuGesture() const;
   // Bottom-edge up-swipe as the reader-menu gesture (SHOW_READER_MENU's Swipe
   // Up option). Only meaningful on home-key boards, where Home lives on the

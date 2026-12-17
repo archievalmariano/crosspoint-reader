@@ -18,8 +18,10 @@ class HomeActivity final : public Activity {
   bool pdaHome = false;
   PdaHomeState pda;
   // Input belongs to this Home once it has painted in the current screen visit
-  // and every button and touch held before then has been let go.
-  bool pdaArmed = false;
+  // and what was held or pending before then has ended. Buttons and touch arm
+  // separately, so a held key doesn't block an independent tap.
+  bool pdaButtonsArmed = false;
+  bool pdaTouchArmed = false;
   uint32_t pdaArmedVisit = 0;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
@@ -107,7 +109,11 @@ class HomeActivity final : public Activity {
   void loopPdaHome();
   void renderPdaHome();
   void activatePdaFocus();
-  bool pdaInputArmed();
+  struct PdaInputOwnership {
+    bool buttons;
+    bool touch;
+  };
+  PdaInputOwnership ownPdaInput();
   void resumePdaBook();
   void drawPdaCover(Rect slot);
 
