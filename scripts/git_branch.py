@@ -84,7 +84,9 @@ OPT_IN_APPS = ('d',)
 APP_REQUIRED_FLAGS = {
     'd': ('-DWOLFSSL_SHA384', '-DWOLFSSL_SP_384'),  # ${dogear.build_flags}
 }
-IDENTITY_ONLY_ENVS = ('sticky',)
+# Development envs without a package that still get the base-apps identity.
+# Upstream 2.1.0 extended its own development-env list with these boards.
+IDENTITY_ONLY_ENVS = ('sticky', 'ws397', 'x4pro', 'x4c', 'metalio_eink4', 'papermono', 'eego_a4', 'picco', 'onepage')
 
 
 def get_package(env):
