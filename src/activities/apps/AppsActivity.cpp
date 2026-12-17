@@ -1,67 +1,13 @@
 #include "AppsActivity.h"
 
 #include <GfxRenderer.h>
-#include <HalClock.h>
 #include <I18n.h>
 
 #include "MappedInputManager.h"
-#ifdef GOTO_ENABLED
-#include "activities/goto/GotoEditionSource.h"
-#endif
+#include "activities/apps/AppCatalog.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
-
-namespace {
-
-struct AppDescriptor {
-  app_registry::AppKey key;
-  const char* (*label)();
-  void (*launch)();
-  bool (*available)();  // nullptr = always listed
-};
-
-#ifdef GOTO_ENABLED
-// GOTO's label follows the cached current edition (no network). Its sort key
-// stays "GOTO" so the row never moves when the label reads TOGO.
-const char* gotoLabel() { return cachedCurrentIsTogo() ? tr(STR_TOGO) : tr(STR_GOTO); }
-#endif
-
-// Declaration order is irrelevant: rows are sorted by key in onEnter(). Each
-// app is present only when its package flag is built in (scripts/git_branch.py).
-constexpr AppDescriptor APP_TABLE[] = {
-    // The Tools set ships in every package, listed under its own heading.
-    {{AppId::Calculator, "CALCULATOR", app_registry::AppGroup::Tools},
-     [] { return tr(STR_CALCULATOR); },
-     [] { activityManager.goToCalculator(); },
-     nullptr},
-    {{AppId::Calendar, "CALENDAR", app_registry::AppGroup::Tools},
-     [] { return tr(STR_CALENDAR); },
-     [] { activityManager.goToCalendar(); },
-     nullptr},
-    // The time needs a real-time clock, so Clock is listed only on boards with an RTC.
-    {{AppId::Clock, "CLOCK", app_registry::AppGroup::Tools},
-     [] { return tr(STR_CLOCK); },
-     [] { activityManager.goToClock(); },
-     [] { return halClock.isAvailable(); }},
-#ifdef GOTO_ENABLED
-    {{AppId::Goto, "GOTO"}, gotoLabel, [] { activityManager.goToGoto(); }, nullptr},
-#endif
-#ifdef ON_POINT_ENABLED
-    // Departure times need wall-clock time, so ON POINT is listed only on boards with an RTC.
-    {{AppId::OnPoint, "ON POINT"},
-     [] { return tr(STR_ON_POINT); },
-     [] { activityManager.goToOnPoint(); },
-     [] { return halClock.isAvailable(); }},
-#endif
-#ifdef DOGEAR_ENABLED
-    {{AppId::Dogear, "DOGEAR"}, [] { return tr(STR_DOGEAR); }, [] { activityManager.goToDogear(); }, nullptr},
-#endif
-};
-constexpr int APP_COUNT = sizeof(APP_TABLE) / sizeof(APP_TABLE[0]);
-static_assert(APP_COUNT <= AppsActivity::MAX_APPS, "raise AppsActivity::MAX_APPS");
-
-}  // namespace
 
 AppsActivity::AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const AppId focus)
     : UiListActivity("Apps", renderer, mappedInput), focus(focus) {}
@@ -69,17 +15,19 @@ AppsActivity::AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInpu
 void AppsActivity::onEnter() {
   UiListActivity::onEnter();
 
-  // Rows cover only the apps this board can run; `tableIndex` maps back to APP_TABLE.
-  app_registry::AppKey keys[APP_COUNT];
-  uint8_t tableIndex[APP_COUNT];
+  // Rows cover only the apps this board can run; `tableIndex` maps back to the catalog.
+  int tableCount = 0;
+  const app_catalog::AppDescriptor* const APP_TABLE = app_catalog::all(tableCount);
+  app_registry::AppKey keys[MAX_APPS];
+  uint8_t tableIndex[MAX_APPS];
   appCount = 0;
-  for (int i = 0; i < APP_COUNT; ++i) {
+  for (int i = 0; i < tableCount && appCount < MAX_APPS; ++i) {
     if (APP_TABLE[i].available && !APP_TABLE[i].available()) continue;
     keys[appCount] = APP_TABLE[i].key;
     tableIndex[appCount] = static_cast<uint8_t>(i);
     ++appCount;
   }
-  uint8_t sorted[APP_COUNT];
+  uint8_t sorted[MAX_APPS];
   app_registry::sortedOrder(keys, appCount, sorted);
 
   for (int row = 0; row < appCount; ++row) {
@@ -108,6 +56,10 @@ void AppsActivity::activateIndex(const int index) {
   // unrelated element on the next render.
   app.clearTapFlash();
   nav.selected = index;
+  int tableCount = 0;
+  const app_catalog::AppDescriptor* const APP_TABLE = app_catalog::all(tableCount);
+  // Opened from the launcher: its top-level Back returns here.
+  activityManager.noteAppLaunchedFromApps();
   APP_TABLE[order[index]].launch();
 }
 

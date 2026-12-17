@@ -335,11 +335,13 @@ void SettingsActivity::toggleSelectedSetting() {
     const uint8_t cur = setting.valueGetter();
     if (totalValues > 2) {
       const auto valueSetter = setting.valueSetter;
-      auto onSelect = [this, valueSetter, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
+      const bool uiThemeChanged = setting.nameId == StrId::STR_UI_THEME;
+      auto onSelect = [this, valueSetter, sleepScreenChanged, quickResumeTimeoutChanged, uiThemeChanged](int idx) {
         valueSetter(idx);
         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
         SETTINGS.saveToFile();
         rebuildSettings();
+        if (uiThemeChanged) applyUiSettingChange(&CrossPointSettings::uiTheme);
       };
       if (!setting.enumStringValues.empty()) {
         optionPopup.show(setting.nameId, setting.enumStringValues, cur, std::move(onSelect));

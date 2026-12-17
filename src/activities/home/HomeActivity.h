@@ -3,15 +3,23 @@
 #include <vector>
 
 #include "./FileBrowserActivity.h"
+#include "HomeSlots.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
+#include "components/PdaHomeUi.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
 
 class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
+  // Fork: Modern PDA Home (composition D). Set only under that theme.
+  std::unique_ptr<PdaHomeUi> pdaUi;
+  pda_home::Layout pdaLayout;
+  PdaHomeUi::Labels pdaLabels;
+  int pdaFocus = pda_home::NONE;
+  int pdaColumn = 0;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;
@@ -94,6 +102,11 @@ class HomeActivity final : public Activity {
   void fillCoverGridFromLibrary();
   void resolveGridCoverPaths();
   void loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect);
+  void enterPdaHome();
+  void loopPdaHome();
+  void renderPdaHome();
+  void activatePdaFocus();
+  void drawPdaCover(Rect slot);
 
  public:
   explicit HomeActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,

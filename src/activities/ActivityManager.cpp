@@ -15,8 +15,8 @@
 #include "CrossPointSettings.h"
 #include "HapticFeedback.h"
 #include "OpdsServerStore.h"
-#include "apps/AppsActivity.h"
 #include "SdCardFontSystem.h"
+#include "apps/AppsActivity.h"
 #include "boot_sleep/BootActivity.h"
 #include "boot_sleep/SleepActivity.h"
 #include "browser/OpdsBookBrowserActivity.h"
@@ -392,6 +392,10 @@ void ActivityManager::goToDogear() {
 #endif
 
 void ActivityManager::goToApps(const AppId focus) {
+  if (appReturnRoute.returnToHome(focus)) {
+    goHome();
+    return;
+  }
   // The current activity is still alive while the next one is allocated (the
   // replace is deferred), so both allocations are checked: fall back to Home,
   // and if even that fails keep the current activity instead of aborting.
@@ -456,6 +460,7 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
+  appReturnRoute.reset();
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
     if (activityName == "FileBrowser") {

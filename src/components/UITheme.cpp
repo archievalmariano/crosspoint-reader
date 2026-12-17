@@ -17,6 +17,7 @@
 #include "components/themes/BaseTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
+#include "components/themes/modernpda/ModernPdaTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
 
 UITheme UITheme::instance;
@@ -35,10 +36,13 @@ bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes 
 
 bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
 
+bool UITheme::hasPdaHome() { return SETTINGS.uiTheme == CrossPointSettings::MODERN_PDA; }
+
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
+  if (type >= CrossPointSettings::UI_THEME_COUNT) type = CrossPointSettings::LYRA;
 
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:
@@ -46,6 +50,18 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentTheme = std::make_unique<BaseTheme>();
       currentMetrics = &BaseMetrics::values;
       break;
+    case CrossPointSettings::UI_THEME::MODERN_PDA: {
+      auto theme = makeUniqueNoThrow<ModernPdaTheme>();
+      if (!theme) {
+        LOG_ERR("UI", "OOM: Modern PDA theme");
+        return;
+      }
+      currentTheme = std::move(theme);
+      currentMetrics = &ModernPdaMetrics::values;
+      LOG_DBG("UI", "Using Modern PDA theme");
+      break;
+    }
+    case CrossPointSettings::UI_THEME::UI_THEME_COUNT:
     case CrossPointSettings::UI_THEME::COVER_GRID:
     case CrossPointSettings::UI_THEME::LYRA: {
       // The cover home owns its screen-lifetime UI state; other screens retain Lyra styling.

@@ -13,6 +13,7 @@
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
 #include "apps/AppRegistry.h"
+#include "home/HomeSlots.h"
 #include "settings/SettingsSection.h"
 #include "util/ScreenshotInfo.h"
 
@@ -116,6 +117,14 @@ class ActivityManager {
   void goToCrashReport();
   void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE, bool cleanInitialRefresh = false);
 
+  // Origin-aware return (Modern PDA Home). An app opened from that Home goes
+  // back to Home from its top-level Back; one opened from Apps goes back to Apps.
+  // Only the Modern PDA Home ever marks a Home launch, so other themes are unchanged.
+  void noteAppLaunchedFromHome() { appReturnRoute.launchedFromHome(); }
+  void noteAppLaunchedFromApps() { appReturnRoute.launchedFromApps(); }
+  // The app cell Home should focus after an app returned to it (None if not).
+  AppId takeHomeAppFocus() { return appReturnRoute.takeHomeFocus(); }
+
   // This will move current activity to stack instead of deleting it
   void pushActivity(std::unique_ptr<Activity>&& activity);
 
@@ -149,6 +158,9 @@ class ActivityManager {
   // Trigger a render and block until it completes.
   // Must NOT be called from the render task or while holding a RenderLock.
   void requestUpdateAndWait();
+
+ private:
+  pda_home::ReturnRoute appReturnRoute;
 };
 
 extern ActivityManager activityManager;  // singleton, to be defined in main.cpp
