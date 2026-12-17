@@ -238,56 +238,132 @@ TEST(PdaHomeNav, ASparseRowDoesNotChangeTheRememberedColumn) {
 
 // ---- Origin-aware return --------------------------------------------------
 
-TEST(PdaHomeReturn, AppOpenedFromHomeReturnsToHomeFocusedOnIt) {
+// Simulates goToApps(app): which destination was issued, if any.
+enum class Dest { Home, Apps, Stayed };
+Dest back(pda_home::ReturnRoute& route, const AppId app, const bool homeAllocates = true,
+          const bool appsAllocates = true) {
+  Dest dest = Dest::Stayed;
+  pda_home::returnFromApp(
+      route, app,
+      [&] {
+        if (homeAllocates) dest = Dest::Home;
+        return homeAllocates;
+      },
+      [&] {
+        if (appsAllocates) dest = Dest::Apps;
+        return appsAllocates;
+      });
+  return dest;
+}
+
+TEST(PdaHomeReturn, AppOpenedFromHomeReturnsToHome) {
   pda_home::ReturnRoute route;
   route.launchedFromHome(AppId::Goto);
-  EXPECT_TRUE(route.returnToHome(AppId::Goto));
-  EXPECT_EQ(route.takeHomeFocus(), AppId::Goto);
-  EXPECT_EQ(route.takeHomeFocus(), AppId::None);  // consumed
+  EXPECT_EQ(back(route, AppId::Goto), Dest::Home);
+  EXPECT_FALSE(route.isFromHome());  // consumed by the return
 }
 
 TEST(PdaHomeReturn, AppOpenedFromAppsReturnsToApps) {
   pda_home::ReturnRoute route;
   route.launchedFromApps();
-  EXPECT_FALSE(route.returnToHome(AppId::Calendar));
-  EXPECT_EQ(route.takeHomeFocus(), AppId::None);
+  EXPECT_EQ(back(route, AppId::Calendar), Dest::Apps);
 }
 
 TEST(PdaHomeReturn, HomeThenAppsThenAppReturnsToApps) {
   pda_home::ReturnRoute route;
-  route.launchedFromApps();  // the app is launched from Apps
-  EXPECT_FALSE(route.returnToHome(AppId::Clock));
+  route.launchedFromApps();  // Home opened Apps; the app is launched from Apps
+  EXPECT_EQ(back(route, AppId::Clock), Dest::Apps);
 }
 
 TEST(PdaHomeReturn, ReturnConsumesTheOriginSoALaterLauncherBackStaysInApps) {
   pda_home::ReturnRoute route;
   route.launchedFromHome(AppId::Dogear);
-  EXPECT_TRUE(route.returnToHome(AppId::Dogear));
-  EXPECT_FALSE(route.returnToHome(AppId::Dogear));
+  EXPECT_EQ(back(route, AppId::Dogear), Dest::Home);
+  EXPECT_EQ(back(route, AppId::Dogear), Dest::Apps);
 }
 
 TEST(PdaHomeReturn, ALaunchThatNeverStartedCannotRedirectAnotherApp) {
-  // Codex M-02: Home marks DOGEAR, its allocation fails, and later another
-  // app (or the zero-argument Apps request) reaches goToApps.
+  // Codex M-02 (round 1): Home marks DOGEAR, its allocation fails, and later
+  // another app (or the zero-argument Apps request) reaches goToApps.
   pda_home::ReturnRoute route;
   route.launchedFromHome(AppId::Dogear);
-  EXPECT_FALSE(route.returnToHome(AppId::None));
-  EXPECT_FALSE(route.returnToHome(AppId::Calendar));
-  EXPECT_TRUE(route.isFromHome());
+  EXPECT_FALSE(route.returnsToHome(AppId::None));
+  EXPECT_EQ(back(route, AppId::Calendar), Dest::Apps);
 }
 
-TEST(PdaHomeReturn, LeavingForHomeDropsTheOriginAndKeepsTheAppFocus) {
+TEST(PdaHomeReturn, AFailedReturnIsRetriedToTheSameDestination) {
+  // Codex M-02 (round 2): Home, Apps and fallback Home all fail; the app stays
+  // and its next Back still goes Home.
   pda_home::ReturnRoute route;
   route.launchedFromHome(AppId::Goto);
-  route.leftForHome(AppId::Goto);  // the Home gesture from inside GOTO
-  EXPECT_FALSE(route.returnToHome(AppId::Goto));
-  EXPECT_EQ(route.takeHomeFocus(), AppId::Goto);
+  EXPECT_EQ(back(route, AppId::Goto, false, false), Dest::Stayed);
+  EXPECT_TRUE(route.isFromHome());
+  EXPECT_EQ(back(route, AppId::Goto), Dest::Home);
+}
+
+TEST(PdaHomeReturn, WithoutMemoryForHomeTheReturnFallsBackToApps) {
+  pda_home::ReturnRoute route;
+  route.launchedFromHome(AppId::Goto);
+  EXPECT_EQ(back(route, AppId::Goto, false, true), Dest::Apps);
+  EXPECT_FALSE(route.isFromHome());
+}
+
+TEST(PdaHomeReturn, ReachingHomeAnotherWayDropsTheOrigin) {
+  // The Home gesture, from GOTO itself or its Wi-Fi picker (goHome calls arrived()).
+  pda_home::ReturnRoute route;
+  route.launchedFromHome(AppId::Goto);
+  route.arrived();
+  EXPECT_EQ(back(route, AppId::Goto), Dest::Apps);
 }
 
 TEST(PdaHomeReturn, DefaultMeansApps) {
   pda_home::ReturnRoute route;
-  EXPECT_FALSE(route.returnToHome(AppId::Goto));  // other themes never mark a Home launch
-  EXPECT_FALSE(route.isFromHome());
+  EXPECT_EQ(back(route, AppId::Goto), Dest::Apps);  // other themes never mark a Home launch
+}
+
+// ---- Home's remembered entry ----------------------------------------------
+
+TEST(PdaHomeFocus, TheLaunchedCellIsFocusedHoweverHomeIsReentered) {
+  // Codex M-02 (round 2): GOTO opened from Home, left through its Wi-Fi
+  // picker with the Home gesture: Home focuses GOTO's cell.
+  const Layout layout = layoutFor(X4_GD, Service::None);
+  const int gotoCell = pda_home::cellForApp(layout, AppId::Goto);
+  ASSERT_GE(gotoCell, 0);
+  pda_home::ReturnRoute route;
+  route.rememberCell(layout.cells[gotoCell]);
+  route.launchedFromHome(AppId::Goto);
+  route.arrived();
+  EXPECT_EQ(route.restoreFocus(layout, true), gotoCell);
+}
+
+TEST(PdaHomeFocus, AnAppOpenedThroughAppsFocusesTheAppsCell) {
+  const Layout layout = layoutFor(X4_GD, Service::None);
+  const int appsCell = pda_home::cellForKind(layout, CellKind::Apps);
+  pda_home::ReturnRoute route;
+  route.rememberCell(layout.cells[appsCell]);
+  route.launchedFromApps();
+  EXPECT_EQ(route.restoreFocus(layout, true), appsCell);
+}
+
+TEST(PdaHomeFocus, TheRememberedCellFollowsItsContentNotItsPosition) {
+  // OPDS appears and moves Calendar to Apps: the remembered Calendar is gone.
+  const Layout without = layoutFor(X4_GD, Service::None);
+  const Layout with = layoutFor(X4_GD, Service::Opds);
+  const int calendar = pda_home::cellForApp(without, AppId::Calendar);
+  ASSERT_GE(calendar, 0);
+  ASSERT_LT(pda_home::cellForApp(with, AppId::Calendar), 0);
+  pda_home::ReturnRoute route;
+  route.rememberCell(without.cells[calendar]);
+  EXPECT_EQ(route.restoreFocus(with, true), pda_home::NONE);
+}
+
+TEST(PdaHomeFocus, TheCardIsRememberedOnlyWhileThereIsABook) {
+  const Layout layout = layoutFor(X4_GD, Service::None);
+  pda_home::ReturnRoute route;
+  EXPECT_EQ(route.restoreFocus(layout, true), pda_home::NONE);  // nothing yet
+  route.rememberCard();
+  EXPECT_EQ(route.restoreFocus(layout, true), pda_home::CARD);
+  EXPECT_EQ(route.restoreFocus(layout, false), pda_home::NONE);
 }
 
 // ---- Icons: the generated header decodes to the approved pixels -----------

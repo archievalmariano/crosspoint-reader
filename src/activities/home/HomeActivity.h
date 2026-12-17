@@ -13,11 +13,14 @@ struct Rect;
 
 class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
-  // Fork: Modern PDA Home (composition D). Set only under that theme.
-  std::unique_ptr<PdaHomeUi> pdaUi;
-  // Buttons already held when Modern PDA Home appeared: their release (and
-  // repeats) belong to the screen that saw the press.
-  uint8_t pdaHeldAtEntry = 0;
+  // Fork: Modern PDA Home (composition D), set only under that theme. Its
+  // state is held here, so the theme adds no allocation to Home.
+  bool pdaHome = false;
+  PdaHomeState pda;
+  // Input belongs to this Home once it has painted in the current screen visit
+  // and every button and touch held before then has been let go.
+  bool pdaArmed = false;
+  uint32_t pdaArmedVisit = 0;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;
@@ -104,6 +107,8 @@ class HomeActivity final : public Activity {
   void loopPdaHome();
   void renderPdaHome();
   void activatePdaFocus();
+  bool pdaInputArmed();
+  void resumePdaBook();
   void drawPdaCover(Rect slot);
 
  public:

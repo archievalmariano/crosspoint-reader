@@ -392,30 +392,33 @@ void ActivityManager::goToDogear() {
 #endif
 
 void ActivityManager::goToApps(const AppId focus) {
-  if (appReturnRoute.returnToHome(focus)) {
-    // Opened from the Modern PDA Home: return there, focused on the app. If
-    // Home can't be allocated, fall through to the checked Apps path below.
+  // Opened from the Modern PDA Home: return there; otherwise Apps.
+  const auto toHome = [&] {
     auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput);
-    if (home) {
-      replaceActivity(std::move(home));
-      return;
+    if (!home) {
+      LOG_ERR("ACT", "OOM: Home activity for app return; trying Apps");
+      return false;
     }
-    LOG_ERR("ACT", "OOM: Home activity for app return; trying Apps");
-    appReturnRoute.takeHomeFocus();  // the origin stays consumed: Apps owns the return now
-  }
+    replaceActivity(std::move(home));
+    return true;
+  };
   // The current activity is still alive while the next one is allocated (the
   // replace is deferred), so both allocations are checked: fall back to Home,
   // and if even that fails keep the current activity instead of aborting.
-  app_registry::LaunchOutcome outcome;
-  auto activity = app_registry::launchWithFallback<Activity>(
-      [&] { return makeUniqueNoThrow<AppsActivity>(renderer, mappedInput, focus); },
-      [&] { return makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, HomeMenuItem::APPS); }, outcome);
-  if (outcome == app_registry::LaunchOutcome::None) {
-    LOG_ERR("ACT", "OOM: Apps and Home activities; staying on current activity");
-    return;
-  }
-  if (outcome == app_registry::LaunchOutcome::Fallback) LOG_ERR("ACT", "OOM: Apps activity; falling back to Home");
-  replaceActivity(std::move(activity));
+  const auto toApps = [&] {
+    app_registry::LaunchOutcome outcome;
+    auto activity = app_registry::launchWithFallback<Activity>(
+        [&] { return makeUniqueNoThrow<AppsActivity>(renderer, mappedInput, focus); },
+        [&] { return makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, HomeMenuItem::APPS); }, outcome);
+    if (outcome == app_registry::LaunchOutcome::None) {
+      LOG_ERR("ACT", "OOM: Apps and Home activities; staying on current activity");
+      return false;
+    }
+    if (outcome == app_registry::LaunchOutcome::Fallback) LOG_ERR("ACT", "OOM: Apps activity; falling back to Home");
+    replaceActivity(std::move(activity));
+    return true;
+  };
+  pda_home::returnFromApp(appReturnRoute, focus, toHome, toApps);
 }
 
 void ActivityManager::goToBrowser() {
@@ -467,18 +470,6 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
-  AppId leavingApp = AppId::None;
-  if (currentActivity) {
-    // The Modern PDA Home focuses the app being left when it has a cell.
-    const auto& name = currentActivity->name;
-    if (name == "Goto") leavingApp = AppId::Goto;
-    if (name == "OnPoint") leavingApp = AppId::OnPoint;
-    if (name == "Dogear") leavingApp = AppId::Dogear;
-    if (name == "Calculator") leavingApp = AppId::Calculator;
-    if (name == "Calendar") leavingApp = AppId::Calendar;
-    if (name == "Clock") leavingApp = AppId::Clock;
-  }
-  appReturnRoute.leftForHome(initialMenuItem == HomeMenuItem::NONE ? leavingApp : AppId::None);
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
     if (activityName == "FileBrowser") {
@@ -501,7 +492,15 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
   if (BoardConfig::isEegoA4() && isReaderActivity()) cleanInitialRefresh = true;
-  replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh));
+  auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, initialMenuItem, cleanInitialRefresh);
+  if (!home) {
+    LOG_ERR("ACT", "OOM: Home activity; staying on current activity");
+    return;
+  }
+  // Reached Home some other way (Home gesture, a child screen's exit): an
+  // app's later Back goes to Apps as usual.
+  appReturnRoute.arrived();
+  replaceActivity(std::move(home));
 }
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
 

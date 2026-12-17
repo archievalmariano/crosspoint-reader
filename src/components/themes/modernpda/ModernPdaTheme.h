@@ -5,7 +5,7 @@
 // Fork: the optional Modern PDA theme (composition D). Secondary screens get
 // theme-compatible treatments only: a title tab on theme-drawn headers, a
 // bottom rule, inverted list selection with bold titles, and a double-ruled
-// popup. Its Home is drawn by PdaHomeUi. BaseTheme gains nothing.
+// popup. Its Home, hint bar included, is drawn by PdaHomeUi. BaseTheme gains nothing.
 namespace ModernPdaMetrics {
 constexpr ThemeMetrics make() {
   ThemeMetrics m = BaseMetrics::values;
@@ -34,9 +34,6 @@ class ModernPdaTheme : public BaseTheme {
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool backButton = true) const override;
   Rect drawPopup(const GfxRenderer& renderer, const char* message) const override;
-  // One hint bar: a full-width rule with dividers between the labels.
-  void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
-                       const char* btn4) const override;
 
   static constexpr int TAB_HEIGHT = 34;
   // Draws the title tab between `left` and `right`, its bottom edge on

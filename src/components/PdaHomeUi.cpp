@@ -5,12 +5,13 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <string>
+#include <cstring>
 
 #include "SuiteSerifFonts.h"
 #include "components/UITheme.h"
 #include "components/icons/pdaIcons.h"
 #include "components/themes/modernpda/ModernPdaTheme.h"
+#include "components/themes/modernpda/PdaText.h"
 #include "fontIds.h"
 
 namespace {
@@ -21,7 +22,6 @@ constexpr int CARD_HEIGHT_BUTTONS = 250;
 constexpr int CARD_HEIGHT_TOUCH = 280;
 constexpr int CARD_STRIP = 36;
 constexpr int GRID_GAP = 10;
-constexpr int HINTS_HEIGHT = 40;
 constexpr int ICON_LABEL_GAP = 12;
 constexpr int TILE_PAD = 12;
 constexpr int RULE = 2;
@@ -42,22 +42,9 @@ constexpr EpdFontFamily::Style AUTHOR_STYLE = EpdFontFamily::REGULAR;
 constexpr int TITLE_LINE_TIGHTEN = 2;
 #endif
 
-// Copies a fitted string into a fixed buffer, never splitting a UTF-8 sequence.
-template <size_t N>
-void store(char (&out)[N], const std::string& text) {
-  size_t length = std::min(text.size(), N - 1);
-  while (length > 0 && length < text.size() && (static_cast<uint8_t>(text[length]) & 0xC0) == 0x80) --length;
-  text.copy(out, length);
-  out[length] = '\0';
-}
-
-template <size_t N>
-void fit(const GfxRenderer& renderer, char (&out)[N], const int font, const char* text, const int maxWidth,
-         const EpdFontFamily::Style style = EpdFontFamily::REGULAR) {
-  out[0] = '\0';
-  if (!text || !*text || maxWidth <= 0) return;
-  store(out, renderer.truncatedText(font, text, maxWidth, style));
-}
+using pda_text::fit;
+using pda_text::Fitted;
+using pda_text::wrapTwo;
 
 pda_icons::Icon iconFor(const pda_home::Cell& cell, const pda_home::Service service) {
   using pda_home::CellKind;
@@ -116,57 +103,20 @@ void drawPdaIcon(const GfxRenderer& renderer, const pda_icons::Icon icon, const 
 
 }  // namespace
 
-void PdaHomeUi::setFocus(const int value) {
-  focus = value;
-  if (focus >= 0) column = focus % pda_home::COLUMNS;
-}
-
-void PdaHomeUi::prepare(const pda_home::Layout& newLayout, const pda_home::Service newService,
-                        const char* const cellLabels[pda_home::CELLS], const Book* book, const bool isTouch) {
-  layout = newLayout;
-  service = newService;
-  touch = isTouch;
-  cardPresent = book != nullptr;
+PdaHomeUi::PdaHomeUi(GfxRenderer& renderer, const PdaHomeState& state) : renderer(renderer), state(state) {
   width = renderer.getScreenWidth();
-  const int height = renderer.getScreenHeight();
-
+  height = renderer.getScreenHeight();
   const int cardTop = STATUS_HEIGHT + CARD_TOP_GAP;
-  const int cardHeight = touch ? CARD_HEIGHT_TOUCH : CARD_HEIGHT_BUTTONS;
+  const int cardHeight = state.touch ? CARD_HEIGHT_TOUCH : CARD_HEIGHT_BUTTONS;
   cardRect = Rect{12, cardTop, width - 24, cardHeight};
   const int coverHeight = cardHeight - 28 - CARD_STRIP;
   cover = Rect{SIDE + 8, cardTop + 12, coverHeight * 2 / 3, coverHeight};
   const int gridTop = cardTop + cardHeight + GRID_GAP;
-  const int bottom = touch ? height : height - HINTS_HEIGHT;
+  const int bottom = state.hints ? height - HINTS_HEIGHT : height;
   const int left = SIDE - 6;
   gridRect = Rect{left, gridTop, width - 2 * left, bottom - gridTop - 6};
   tileWidth = gridRect.width / pda_home::COLUMNS;
   tileHeight = gridRect.height / pda_home::ROWS;
-  ModernPdaTheme::homeTabSpan(renderer, Rect{0, 0, width, STATUS_HEIGHT}, tabLeft, tabRight);
-
-  // Prepared once: render() then draws without allocating.
-  for (int cell = 0; cell < pda_home::CELLS; ++cell) {
-    fit(renderer, labels[cell], UI_12_FONT_ID, cellLabels[cell], tileWidth - 8);
-  }
-  const int textX = cover.x + cover.width + 20;
-  const int textWidth = width - SIDE - 12 - textX;
-  fit(renderer, kicker, UI_10_FONT_ID, tr(STR_CONTINUE_READING), textWidth, EpdFontFamily::BOLD);
-  progress = book ? book->progress : -1;
-  titleLines = 0;
-  author[0] = '\0';
-  resume[0] = '\0';
-  if (book) {
-    const auto lines =
-        renderer.wrappedText(TITLE_FONT, book->title ? book->title : "", textWidth, 2, EpdFontFamily::BOLD);
-    for (const auto& line : lines) store(title[titleLines++], line);
-    fit(renderer, author, AUTHOR_FONT, book->author, textWidth, AUTHOR_STYLE);
-    if (touch) {
-      fit(renderer, resume, UI_12_FONT_ID, tr(STR_RESUME), textWidth - RESUME_TEXT_X - 16, EpdFontFamily::BOLD);
-      resumeWidth = RESUME_TEXT_X + renderer.getTextWidth(UI_12_FONT_ID, resume, EpdFontFamily::BOLD) + 16;
-    }
-  } else {
-    fit(renderer, title[0], UI_12_FONT_ID, tr(STR_NO_OPEN_BOOK), cardRect.width - 24, EpdFontFamily::BOLD);
-    fit(renderer, title[1], UI_10_FONT_ID, tr(STR_START_READING), cardRect.width - 24);
-  }
 }
 
 Rect PdaHomeUi::cellRect(const int cell) const {
@@ -176,12 +126,12 @@ Rect PdaHomeUi::cellRect(const int cell) const {
 }
 
 int PdaHomeUi::hitTest(const int x, const int y) const {
-  if (cardPresent && x >= cardRect.x && x < cardRect.x + cardRect.width && y >= cardRect.y &&
+  if (state.card && x >= cardRect.x && x < cardRect.x + cardRect.width && y >= cardRect.y &&
       y < cardRect.y + cardRect.height) {
     return pda_home::CARD;
   }
   for (int cell = 0; cell < pda_home::CELLS; ++cell) {
-    if (!pda_home::focusable(layout, cell)) continue;
+    if (!pda_home::focusable(state.layout, cell)) continue;
     const Rect r = cellRect(cell);
     if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) return cell;
   }
@@ -189,21 +139,32 @@ int PdaHomeUi::hitTest(const int x, const int y) const {
 }
 
 void PdaHomeUi::drawHeaderBand() const {
-  // Status (clock, battery) comes from the shared header; the tab is ours.
-  GUI.drawHeader(renderer, Rect{0, 0, width, STATUS_HEIGHT}, nullptr, nullptr, false);
+  // Status (clock, battery) comes from the shared header; the tab is ours,
+  // placed from the same live values the header just drew.
+  const Rect band{0, 0, width, STATUS_HEIGHT};
+  GUI.drawHeader(renderer, band, nullptr, nullptr, false);
   renderer.fillRect(0, STATUS_HEIGHT - RULE, width, RULE, true);
+  int tabLeft = 0;
+  int tabRight = 0;
+  ModernPdaTheme::homeTabSpan(renderer, band, tabLeft, tabRight);
   ModernPdaTheme::drawTitleTab(renderer, tabLeft, tabRight, STATUS_HEIGHT - RULE, tr(STR_HOME_SHORTCUT));
 }
 
 void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
-  if (focus == pda_home::CARD) {
+  if (state.focus == pda_home::CARD) {
     renderer.drawRoundedRect(cardRect.x, cardRect.y + 2, cardRect.width, cardRect.height - 4, 3, 12, true);
   }
-  if (!cardPresent) {
+  Fitted buffer;
+  if (!state.card) {
     const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
     const int y = cardRect.y + (cardRect.height - 2 * lineHeight) / 2;
-    UITheme::drawCenteredText(renderer, cardRect, UI_12_FONT_ID, y, title[0], true, EpdFontFamily::BOLD);
-    UITheme::drawCenteredText(renderer, cardRect, UI_10_FONT_ID, y + lineHeight, title[1]);
+    const int maxWidth = cardRect.width - 24;
+    UITheme::drawCenteredText(renderer, cardRect, UI_12_FONT_ID, y,
+                              fit(renderer, UI_12_FONT_ID, tr(STR_NO_OPEN_BOOK), maxWidth, EpdFontFamily::BOLD, buffer),
+                              true, EpdFontFamily::BOLD);
+    UITheme::drawCenteredText(
+        renderer, cardRect, UI_10_FONT_ID, y + lineHeight,
+        fit(renderer, UI_10_FONT_ID, tr(STR_START_READING), maxWidth, EpdFontFamily::REGULAR, buffer));
     return;
   }
 
@@ -211,28 +172,41 @@ void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
   renderer.drawRect(cover.x, cover.y, cover.width, cover.height, 2, true);
 
   const int textX = cover.x + cover.width + 20;
+  const int textWidth = width - SIDE - 12 - textX;
   int y = cover.y - 2;
-  renderer.drawText(UI_10_FONT_ID, textX, y, kicker, true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_10_FONT_ID, textX, y,
+                    fit(renderer, UI_10_FONT_ID, tr(STR_CONTINUE_READING), textWidth, EpdFontFamily::BOLD, buffer),
+                    true, EpdFontFamily::BOLD);
   y += 28;
+  Fitted lines[2];
+  const int count = wrapTwo(renderer, TITLE_FONT, state.title, textWidth, EpdFontFamily::BOLD, lines);
   const int titleStep = renderer.getLineHeight(TITLE_FONT) - TITLE_LINE_TIGHTEN;
-  for (int i = 0; i < titleLines; ++i) {
-    renderer.drawText(TITLE_FONT, textX, y, title[i], true, EpdFontFamily::BOLD);
+  for (int i = 0; i < count; ++i) {
+    renderer.drawText(TITLE_FONT, textX, y, lines[i].text, true, EpdFontFamily::BOLD);
     y += titleStep;
   }
-  if (author[0]) renderer.drawText(AUTHOR_FONT, textX, y + 2, author, true, AUTHOR_STYLE);
-
-  if (touch && resume[0]) {
-    // Resume button; the tap target is the whole card.
-    const int buttonY = cover.y + cover.height - RESUME_HEIGHT;
-    renderer.fillRoundedRect(textX, buttonY, resumeWidth, RESUME_HEIGHT, 9, Color::Black);
-    drawPdaIcon(renderer, pda_icons::Icon::Resume, textX + 10, buttonY + 4, false);
-    const int textY = buttonY + (RESUME_HEIGHT - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
-    renderer.drawText(UI_12_FONT_ID, textX + RESUME_TEXT_X, textY, resume, false, EpdFontFamily::BOLD);
+  if (state.author && *state.author) {
+    renderer.drawText(AUTHOR_FONT, textX, y + 2,
+                      fit(renderer, AUTHOR_FONT, state.author, textWidth, AUTHOR_STYLE, buffer), true, AUTHOR_STYLE);
   }
 
-  if (progress >= 0) {
+  if (state.touch) {
+    // Resume button; the tap target is the whole card.
+    const char* resume =
+        fit(renderer, UI_12_FONT_ID, tr(STR_RESUME), textWidth - RESUME_TEXT_X - 16, EpdFontFamily::BOLD, buffer);
+    if (*resume) {
+      const int buttonY = cover.y + cover.height - RESUME_HEIGHT;
+      const int buttonWidth = RESUME_TEXT_X + renderer.getTextWidth(UI_12_FONT_ID, resume, EpdFontFamily::BOLD) + 16;
+      renderer.fillRoundedRect(textX, buttonY, buttonWidth, RESUME_HEIGHT, 9, Color::Black);
+      drawPdaIcon(renderer, pda_icons::Icon::Resume, textX + 10, buttonY + 4, false);
+      const int textY = buttonY + (RESUME_HEIGHT - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
+      renderer.drawText(UI_12_FONT_ID, textX + RESUME_TEXT_X, textY, resume, false, EpdFontFamily::BOLD);
+    }
+  }
+
+  if (state.progress >= 0) {
     // Progress strip: bar and percentage across the card.
-    const int percentValue = std::clamp(progress, 0, 100);
+    const int percentValue = std::clamp<int>(state.progress, 0, 100);
     const int stripY = cover.y + cover.height + 12;
     const int x0 = cover.x;
     const int x1 = width - SIDE - 12;
@@ -250,24 +224,51 @@ void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
 
 void PdaHomeUi::drawTile(const int cell) const {
   const Rect r = cellRect(cell);
-  const bool selected = cell == focus;
+  const bool selected = cell == state.focus;
   const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID) - 4;
   const int block = ICON_SIZE + ICON_LABEL_GAP + lineHeight;
   const int iconY = r.y + (r.height - block) / 2;
   if (selected) {
     renderer.fillRoundedRect(r.x + 3, iconY - TILE_PAD, r.width - 6, block + 2 * TILE_PAD + 2, 10, Color::Black);
   }
-  drawPdaIcon(renderer, iconFor(layout.cells[cell], service), r.x + (r.width - ICON_SIZE) / 2, iconY, !selected);
-  if (!labels[cell][0]) return;
-  const Rect labelRect{r.x, 0, r.width, 0};
-  UITheme::drawCenteredText(renderer, labelRect, UI_12_FONT_ID, iconY + ICON_SIZE + ICON_LABEL_GAP, labels[cell],
-                            !selected);
+  drawPdaIcon(renderer, iconFor(state.layout.cells[cell], state.service), r.x + (r.width - ICON_SIZE) / 2, iconY,
+              !selected);
+  Fitted buffer;
+  const char* label = fit(renderer, UI_12_FONT_ID, state.labels[cell], r.width - 8, EpdFontFamily::REGULAR, buffer);
+  if (!*label) return;
+  UITheme::drawCenteredText(renderer, Rect{r.x, 0, r.width, 0}, UI_12_FONT_ID, iconY + ICON_SIZE + ICON_LABEL_GAP,
+                            label, !selected);
 }
 
-void PdaHomeUi::render(const std::function<void(Rect)>& drawCover) const {
+void PdaHomeUi::drawHints(const char* const hints[4], const char* resume) const {
+  // Composition D: a full-width rule over four equal segments, divided, with
+  // the Resume action in bold. Home owns the whole screen, so the bar can
+  // clear its band. Like every theme's hints, it is drawn in portrait, under
+  // the front buttons.
+  const auto orientation = renderer.getOrientation();
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+  const int barWidth = renderer.getScreenWidth();
+  const int top = renderer.getScreenHeight() - HINTS_HEIGHT;
+  renderer.fillRect(0, top, barWidth, HINTS_HEIGHT, false);
+  renderer.fillRect(0, top, barWidth, RULE, true);
+  const int segment = barWidth / 4;
+  Fitted buffer;
+  for (int i = 0; i < 4; ++i) {
+    if (i > 0) renderer.fillRect(i * segment, top + 10, 1, HINTS_HEIGHT - 18, true);
+    if (!hints[i] || !*hints[i]) continue;
+    const auto style = hints[i] == resume ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const char* label = fit(renderer, UI_10_FONT_ID, hints[i], segment - 8, style, buffer);
+    UITheme::drawCenteredText(renderer, Rect{i * segment, 0, segment, 0}, UI_10_FONT_ID, top + 10, label, true, style);
+  }
+  renderer.setOrientation(orientation);
+}
+
+void PdaHomeUi::render(const std::function<void(Rect)>& drawCover, const char* const hints[4],
+                       const char* resume) const {
   drawHeaderBand();
   drawCard(drawCover);
   for (int cell = 0; cell < pda_home::CELLS; ++cell) {
-    if (pda_home::focusable(layout, cell)) drawTile(cell);
+    if (pda_home::focusable(state.layout, cell)) drawTile(cell);
   }
+  if (state.hints && hints) drawHints(hints, resume);
 }

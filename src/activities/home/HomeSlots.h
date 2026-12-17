@@ -154,40 +154,59 @@ inline int stepRow(const Layout& layout, const int focus, const int dir, const b
 }
 
 // ---- Origin-aware return ------------------------------------------------
-// An app opened from Home returns to Home (focused on its cell); one opened
-// from Apps returns to Apps. Every app already leaves through
-// ActivityManager::goToApps(<its id>), so only that call consults this.
+// An app opened from Home returns to Home; one opened from Apps returns to
+// Apps. Every app already leaves through ActivityManager::goToApps(<its id>),
+// so only that call consults the destination. Home also remembers its own
+// last-selected entry, restored however Home is re-entered.
 class ReturnRoute {
  public:
   // Home records which app it launched. Apps clears it.
   void launchedFromHome(const AppId app) { homeApp = app; }
   void launchedFromApps() { homeApp = AppId::None; }
-  // Called by goToApps(app). True means "go to Home instead": only for the
-  // app Home launched, so a launch that never started cannot redirect a
-  // later one. Consumes the origin and keeps the app as Home's focus.
-  bool returnToHome(const AppId app) {
-    if (app == AppId::None || app != homeApp) return false;
-    homeApp = AppId::None;
-    homeFocus = app;
-    return true;
-  }
-  // Any other way to Home (Home gesture, sleep) drops the origin; `focus` is
-  // the app being left, or None.
-  void leftForHome(const AppId focus) {
-    homeApp = AppId::None;
-    homeFocus = focus;
-  }
-  // Home reads (and clears) the app cell to focus.
-  AppId takeHomeFocus() {
-    const AppId app = homeFocus;
-    homeFocus = AppId::None;
-    return app;
-  }
+  // True when goToApps(app) should go to Home instead: only for the app Home
+  // launched, so a launch that never started cannot redirect another. Does
+  // not consume: call arrived() once the transition is actually issued.
+  bool returnsToHome(const AppId app) const { return app != AppId::None && app == homeApp; }
+  void arrived() { homeApp = AppId::None; }
   bool isFromHome() const { return homeApp != AppId::None; }
 
+  // Home's last-selected entry: a cell's content, the card, or none.
+  void rememberCard() {
+    remembered = Remembered::Card;
+    cell = Cell{};
+  }
+  void rememberCell(const Cell& value) {
+    remembered = Remembered::Cell;
+    cell = value;
+  }
+  // The entry's index in `layout`, CARD, or NONE when nothing is remembered or
+  // the entry is no longer on Home (e.g. the service changed).
+  int restoreFocus(const Layout& layout, const bool hasCard) const {
+    if (remembered == Remembered::Card) return hasCard ? CARD : NONE;
+    if (remembered != Remembered::Cell) return NONE;
+    for (int i = 0; i < CELLS; ++i) {
+      if (layout.cells[i].kind == cell.kind && layout.cells[i].app == cell.app) return i;
+    }
+    return NONE;
+  }
+
  private:
+  enum class Remembered : uint8_t { Nothing, Card, Cell };
   AppId homeApp = AppId::None;
-  AppId homeFocus = AppId::None;
+  Remembered remembered = Remembered::Nothing;
+  Cell cell{};
 };
+
+// goToApps(app): an app's top-level Back. Each attempt returns true once its
+// transition is issued. The origin is consumed only then, so a failed return
+// (no memory) is retried the same way by the next Back.
+template <typename ToHome, typename ToApps>
+bool returnFromApp(ReturnRoute& route, const AppId app, ToHome&& toHome, ToApps&& toApps) {
+  if ((route.returnsToHome(app) && toHome()) || toApps()) {
+    route.arrived();
+    return true;
+  }
+  return false;
+}
 
 }  // namespace pda_home

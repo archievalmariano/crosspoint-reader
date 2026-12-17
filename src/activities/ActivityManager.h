@@ -122,8 +122,8 @@ class ActivityManager {
   // Only the Modern PDA Home ever marks a Home launch, so other themes are unchanged.
   void noteAppLaunchedFromHome(const AppId app) { appReturnRoute.launchedFromHome(app); }
   void noteAppLaunchedFromApps() { appReturnRoute.launchedFromApps(); }
-  // The app cell Home should focus after an app returned to it (None if not).
-  AppId takeHomeAppFocus() { return appReturnRoute.takeHomeFocus(); }
+  // The Modern PDA Home's last-selected entry, kept across its visits.
+  pda_home::ReturnRoute& homeRoute() { return appReturnRoute; }
 
   // This will move current activity to stack instead of deleting it
   void pushActivity(std::unique_ptr<Activity>&& activity);

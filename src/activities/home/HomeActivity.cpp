@@ -270,15 +270,9 @@ void HomeActivity::onEnter() {
   Activity::onEnter();
 
   if (UITheme::hasPdaHome()) {
-    pdaUi = makeUniqueNoThrow<PdaHomeUi>(renderer);
-    if (pdaUi) {
-      enterPdaHome();
-      return;
-    }
-    LOG_ERR("HOME", "OOM: Modern PDA home UI; using standard home");
+    enterPdaHome();
+    return;
   }
-  // Only the Modern PDA Home focuses a returning app; drop any stale one.
-  activityManager.takeHomeAppFocus();
 
   hasOpdsServers = OPDS_STORE.hasServers();
   // Plugin System is the global opt-in. Once enabled, expose the Plugins entry
@@ -319,7 +313,6 @@ void HomeActivity::onExit() {
   Activity::onExit();
 
   coverGridUi.reset();
-  pdaUi.reset();
 
   // Free the stored cover buffer if any
   freeCoverBuffer();
@@ -363,7 +356,7 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
-  if (pdaUi) {
+  if (pdaHome) {
     loopPdaHome();
     return;
   }
@@ -527,7 +520,7 @@ void HomeActivity::loop() {
 }
 
 void HomeActivity::render(RenderLock&&) {
-  if (pdaUi) {
+  if (pdaHome) {
     renderPdaHome();
     return;
   }
@@ -663,128 +656,147 @@ void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 // ---- Fork: Modern PDA Home (composition D) --------------------------------
 
 namespace {
-constexpr MappedInputManager::Button PDA_BUTTONS[] = {
+constexpr MappedInputManager::Button HELD_BUTTONS[] = {
     MappedInputManager::Button::Back,  MappedInputManager::Button::Confirm, MappedInputManager::Button::Left,
-    MappedInputManager::Button::Right, MappedInputManager::Button::Up,      MappedInputManager::Button::Down};
-constexpr uint8_t bitFor(const MappedInputManager::Button button) {
-  for (uint8_t i = 0; i < sizeof(PDA_BUTTONS) / sizeof(PDA_BUTTONS[0]); ++i) {
-    if (PDA_BUTTONS[i] == button) return static_cast<uint8_t>(1u << i);
-  }
-  return 0;
-}
+    MappedInputManager::Button::Right, MappedInputManager::Button::Up,      MappedInputManager::Button::Down,
+    MappedInputManager::Button::Power};
 }  // namespace
 
 void HomeActivity::enterPdaHome() {
+  pdaHome = true;
   hasOpdsServers = OPDS_STORE.hasServers();
   hasPlugins = SETTINGS.pluginsEnabled != 0;
   const HomeMenuItem slot = slotItem();
-  const auto service = slot == HomeMenuItem::PLUGINS        ? pda_home::Service::Plugins
-                       : slot == HomeMenuItem::OPDS_BROWSER ? pda_home::Service::Opds
-                                                            : pda_home::Service::None;
-  const pda_home::Layout layout = pda_home::makeLayout(app_catalog::isAvailable, service);
+  pda.service = slot == HomeMenuItem::PLUGINS        ? pda_home::Service::Plugins
+                : slot == HomeMenuItem::OPDS_BROWSER ? pda_home::Service::Opds
+                                                     : pda_home::Service::None;
+  pda.layout = pda_home::makeLayout(app_catalog::isAvailable, pda.service);
+  pda.touch = mappedInput.hasTouch();
+  pda.hints = !BaseTheme::buttonHintsHidden();
 
-  // Labels are read once here: GOTO's label reads the cached edition.
   const bool english = I18N.getLanguage() == Language::EN;
-  const char* labels[pda_home::CELLS] = {};
   for (int cell = 0; cell < pda_home::CELLS; ++cell) {
-    const auto& content = layout.cells[cell];
+    const auto& content = pda.layout.cells[cell];
+    const char* label = nullptr;
     switch (content.kind) {
       case pda_home::CellKind::Library:
-        labels[cell] = tr(STR_LIBRARY);
+        label = tr(STR_LIBRARY);
         break;
       case pda_home::CellKind::Files:
-        labels[cell] = english ? tr(STR_HOME_FILES) : tr(STR_BROWSE_FILES);
+        label = english ? tr(STR_HOME_FILES) : tr(STR_BROWSE_FILES);
         break;
       case pda_home::CellKind::Transfer:
-        labels[cell] = english ? tr(STR_HOME_TRANSFER) : tr(STR_FILE_TRANSFER);
+        label = english ? tr(STR_HOME_TRANSFER) : tr(STR_FILE_TRANSFER);
         break;
       case pda_home::CellKind::Settings:
-        labels[cell] = tr(STR_SETTINGS_TITLE);
+        label = tr(STR_SETTINGS_TITLE);
         break;
       case pda_home::CellKind::Apps:
-        labels[cell] = tr(STR_APPS);
+        label = tr(STR_APPS);
         break;
       case pda_home::CellKind::Service:
-        labels[cell] = service == pda_home::Service::Plugins ? tr(STR_PLUGINS)
-                                                             : (english ? tr(STR_HOME_OPDS) : tr(STR_OPDS_BROWSER));
+        label = pda.service == pda_home::Service::Plugins ? tr(STR_PLUGINS)
+                                                          : (english ? tr(STR_HOME_OPDS) : tr(STR_OPDS_BROWSER));
         break;
       case pda_home::CellKind::App: {
         const auto* app = app_catalog::find(content.app);
-        labels[cell] = app ? app->label() : nullptr;
+        label = app ? app->label() : nullptr;
         break;
       }
       case pda_home::CellKind::Empty:
         break;
     }
+    pda.labels[cell] = label;
   }
 
+  // The same recent-book entry the standard Home loads; the card points at it.
   loadRecentBooks(1);
   hasContinueReading = !recentBooks.empty();
   continueReadingProgress = hasContinueReading ? loadBookProgress(recentBooks.front().path) : -1;
-  PdaHomeUi::Book book;
-  if (hasContinueReading) {
-    book.title = recentBooks.front().title.c_str();
-    book.author = recentBooks.front().author.c_str();
-    book.progress = continueReadingProgress;
-  }
-  const bool touch = mappedInput.hasTouch();
-  pdaUi->prepare(layout, service, labels, hasContinueReading ? &book : nullptr, touch);
+  pda.card = hasContinueReading;
+  pda.progress = static_cast<int16_t>(continueReadingProgress);
+  pda.title = hasContinueReading ? recentBooks.front().title.c_str() : nullptr;
+  pda.author = hasContinueReading ? recentBooks.front().author.c_str() : nullptr;
 
-  // Focus: the app just left, else the entry Home was entered for, else the
-  // card on button boards; touch boards rest with no focus.
-  const AppId returningApp = activityManager.takeHomeAppFocus();
-  int focus = pda_home::cellForApp(layout, returningApp);
-  // An app without a Home cell is reached through Apps.
-  if (focus < 0 && returningApp != AppId::None) focus = pda_home::cellForKind(layout, pda_home::CellKind::Apps);
-  if (focus < 0) {
+  // Focus: Home's last-selected entry, however Home was re-entered; else the
+  // entry Home was opened for; else the card on button boards (touch boards
+  // rest with no focus).
+  int focus = activityManager.homeRoute().restoreFocus(pda.layout, pda.card);
+  if (focus == pda_home::NONE) {
+    int cell = -1;
     switch (initialMenuItem) {
       case HomeMenuItem::LIBRARY:
-        focus = pda_home::cellForKind(layout, pda_home::CellKind::Library);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Library);
         break;
       case HomeMenuItem::FILE_BROWSER:
-        focus = pda_home::cellForKind(layout, pda_home::CellKind::Files);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Files);
         break;
       case HomeMenuItem::FILE_TRANSFER:
-        focus = pda_home::cellForKind(layout, pda_home::CellKind::Transfer);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Transfer);
         break;
       case HomeMenuItem::SETTINGS_MENU:
-        focus = pda_home::cellForKind(layout, pda_home::CellKind::Settings);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Settings);
         break;
       case HomeMenuItem::APPS:
-        focus = pda_home::cellForKind(layout, pda_home::CellKind::Apps);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Apps);
         break;
       case HomeMenuItem::OPDS_BROWSER:
         // Only the service actually in the cell.
-        if (service == pda_home::Service::Opds) focus = pda_home::cellForKind(layout, pda_home::CellKind::Service);
+        if (pda.service == pda_home::Service::Opds) {
+          cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Service);
+        }
         break;
       case HomeMenuItem::PLUGINS:
-        if (service == pda_home::Service::Plugins) {
-          focus = pda_home::cellForKind(layout, pda_home::CellKind::Service);
+        if (pda.service == pda_home::Service::Plugins) {
+          cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Service);
         }
         break;
       case HomeMenuItem::NONE:
         break;
     }
+    if (cell >= 0) focus = cell;
   }
-  if (focus < 0) focus = touch ? pda_home::NONE : (hasContinueReading ? pda_home::CARD : 0);
-  pdaUi->setFocus(focus);
-
-  pdaHeldAtEntry = 0;
-  for (const auto button : PDA_BUTTONS) {
-    if (mappedInput.isPressed(button)) pdaHeldAtEntry |= bitFor(button);
-  }
+  if (focus == pda_home::NONE && !pda.touch) focus = pda.card ? pda_home::CARD : 0;
+  pda.setFocus(focus);
+  pdaArmed = false;
   requestUpdate();
 }
 
+bool HomeActivity::pdaInputArmed() {
+  // A new screen visit (an overlay closed over Home) disarms until Home paints
+  // again and everything held is released.
+  const uint32_t visit = activityManager.visit();
+  if (pdaArmed && pdaArmedVisit == visit) return true;
+  pdaArmed = false;
+  if (!activityManager.isForegroundHomeShown()) return false;
+  for (const auto button : HELD_BUTTONS) {
+    if (mappedInput.isPressed(button)) return false;
+  }
+  int x = 0;
+  int y = 0;
+  if (mappedInput.isScreenTouchHeld(x, y)) return false;
+  // Arm on a frame with nothing held; its release edges belong to the press
+  // that started before this visit, so this frame is consumed.
+  pdaArmed = true;
+  pdaArmedVisit = visit;
+  return false;
+}
+
+void HomeActivity::resumePdaBook() {
+  if (!hasContinueReading) return;
+  activityManager.homeRoute().rememberCard();
+  onRecentBookSelected(recentBooks.front().path);
+}
+
 void HomeActivity::activatePdaFocus() {
-  const int focus = pdaUi->getFocus();
+  const int focus = pda.focus;
   if (focus == pda_home::CARD) {
-    if (hasContinueReading) onRecentBookSelected(recentBooks.front().path);
+    resumePdaBook();
     return;
   }
-  const auto& layout = pdaUi->getLayout();
-  if (!pda_home::focusable(layout, focus)) return;
-  const auto& cell = layout.cells[focus];
+  if (!pda_home::focusable(pda.layout, focus)) return;
+  const auto& cell = pda.layout.cells[focus];
+  activityManager.homeRoute().rememberCell(cell);
   switch (cell.kind) {
     case pda_home::CellKind::Library:
       onLibraryOpen();
@@ -802,7 +814,7 @@ void HomeActivity::activatePdaFocus() {
       onAppsOpen();
       break;
     case pda_home::CellKind::Service:
-      if (pdaUi->getService() == pda_home::Service::Plugins) {
+      if (pda.service == pda_home::Service::Plugins) {
         onPluginsOpen();
       } else {
         onOpdsBrowserOpen();
@@ -821,25 +833,15 @@ void HomeActivity::activatePdaFocus() {
 }
 
 void HomeActivity::loopPdaHome() {
-  // A button held when Home appeared is ignored until it is released; that
-  // release is consumed too.
-  for (const auto button : PDA_BUTTONS) {
-    const uint8_t bit = bitFor(button);
-    if ((pdaHeldAtEntry & bit) && (mappedInput.wasReleased(button) || !mappedInput.isPressed(button))) {
-      pdaHeldAtEntry &= static_cast<uint8_t>(~bit);
-      if (mappedInput.wasReleased(button)) return;
-    }
-  }
-  const auto owned = [this](const MappedInputManager::Button button) { return (pdaHeldAtEntry & bitFor(button)) == 0; };
+  if (!pdaInputArmed()) return;
 
-  // Taps count only once Home has been shown.
   int tapX = 0;
   int tapY = 0;
-  if (firstRenderDone && mappedInput.wasScreenTapped(tapX, tapY)) {
-    const int hit = pdaUi->hitTest(tapX, tapY);
+  if (mappedInput.wasScreenTapped(tapX, tapY)) {
+    const int hit = PdaHomeUi(renderer, pda).hitTest(tapX, tapY);
     if (hit != pda_home::NONE) {
       haptic_feedback::touchAction();
-      pdaUi->setFocus(hit);
+      pda.setFocus(hit);
       activatePdaFocus();
     }
     return;
@@ -847,20 +849,19 @@ void HomeActivity::loopPdaHome() {
   // Vertical swipes move a row, like the side buttons.
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
-    pdaUi->stepRow(swipe == MappedInputManager::SwipeDir::Up ? +1 : -1);
+    pda.stepRow(swipe == MappedInputManager::SwipeDir::Up ? +1 : -1);
     requestUpdate();
     return;
   }
 
   // Back is otherwise unused on Home: it resumes the most recent book.
-  if (owned(MappedInputManager::Button::Back) && mappedInput.wasReleased(MappedInputManager::Button::Back) &&
-      hasContinueReading) {
-    onRecentBookSelected(recentBooks.front().path);
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading) {
+    resumePdaBook();
     return;
   }
-  if (owned(MappedInputManager::Button::Confirm) && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    if (pdaUi->getFocus() == pda_home::NONE) {
-      pdaUi->stepLinear(+1);
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (pda.focus == pda_home::NONE) {
+      pda.stepLinear(+1);
       requestUpdate();
       return;
     }
@@ -869,26 +870,22 @@ void HomeActivity::loopPdaHome() {
   }
 
   // Front Left/Right step through the card and cells; side Up/Down move a row.
-  const auto move = [this](const auto step) {
-    step();
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this] {
+    pda.stepLinear(-1);
     requestUpdate();
-  };
-  if (owned(MappedInputManager::Button::Left)) {
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left},
-                                         [&] { move([this] { pdaUi->stepLinear(-1); }); });
-  }
-  if (owned(MappedInputManager::Button::Right)) {
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right},
-                                         [&] { move([this] { pdaUi->stepLinear(+1); }); });
-  }
-  if (owned(MappedInputManager::Button::Up)) {
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up},
-                                         [&] { move([this] { pdaUi->stepRow(-1); }); });
-  }
-  if (owned(MappedInputManager::Button::Down)) {
-    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down},
-                                         [&] { move([this] { pdaUi->stepRow(+1); }); });
-  }
+  });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this] {
+    pda.stepLinear(+1);
+    requestUpdate();
+  });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this] {
+    pda.stepRow(-1);
+    requestUpdate();
+  });
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down}, [this] {
+    pda.stepRow(+1);
+    requestUpdate();
+  });
 }
 
 void HomeActivity::drawPdaCover(const Rect slot) {
@@ -923,17 +920,21 @@ void HomeActivity::drawPdaCover(const Rect slot) {
 
 void HomeActivity::renderPdaHome() {
   renderer.clearScreen();
-  pdaUi->render([this](const Rect slot) { drawPdaCover(slot); });
-  if (!mappedInput.hasTouch()) {
-    const auto labels = mappedInput.mapLabels(hasContinueReading ? tr(STR_RESUME) : "", tr(STR_SELECT),
-                                              tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  const PdaHomeUi ui(renderer, pda);
+  const auto drawCover = [this](const Rect slot) { drawPdaCover(slot); };
+  if (!pda.hints) {
+    ui.render(drawCover, nullptr, nullptr);
+  } else {
+    const char* resume = hasContinueReading ? tr(STR_RESUME) : "";
+    const auto labels = mappedInput.mapLabels(resume, tr(STR_SELECT), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
+    const char* const hints[4] = {labels.btn1, labels.btn2, labels.btn3, labels.btn4};
+    ui.render(drawCover, hints, hasContinueReading ? resume : nullptr);
   }
   renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   firstRenderDone = true;
 
   // Make the card's thumb at the card's cover height; a new thumb redraws Home.
   if (hasContinueReading && !recentsLoaded && !recentsLoading) {
-    loadRecentCovers(pdaUi->coverRect().height);
+    loadRecentCovers(ui.coverRect().height);
   }
 }

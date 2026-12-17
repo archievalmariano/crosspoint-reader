@@ -281,6 +281,9 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
   if (valuePtr != &CrossPointSettings::uiTheme) {
     return;
   }
+  // Runs on the input task: the render task may be drawing with the old theme
+  // object, which reload() destroys.
+  RenderLock lock;
   UITheme::getInstance().reload();
   // Re-derive the shared tokens for the new look; the gate stays closed until
   // the repaint that rebuilds the interaction table in the new layout.

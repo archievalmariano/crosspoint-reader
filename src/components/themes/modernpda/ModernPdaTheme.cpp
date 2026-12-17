@@ -5,14 +5,16 @@
 #include <I18n.h>
 
 #include <algorithm>
-#include <cstring>
 #include <string>
+#include <vector>
 
+#include "PdaText.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
 namespace {
+constexpr int POPUP_MAX_LINES = 3;
 constexpr int TAB_TEXT_PADDING = 17;
 constexpr int TAB_RADIUS = 10;
 constexpr int TAB_BACK_GAP = 8;
@@ -27,10 +29,9 @@ void ModernPdaTheme::drawTitleTab(const GfxRenderer& renderer, const int left, c
   if (maxWidth <= 2 * TAB_TEXT_PADDING) return;
   const int maxText = maxWidth - 2 * TAB_TEXT_PADDING;
   const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, title, EpdFontFamily::BOLD);
-  // Only an over-long title (a long translation or a large UI font) pays for the cut copy.
-  std::string cut;
-  if (textWidth > maxText) cut = renderer.truncatedText(UI_12_FONT_ID, title, maxText, EpdFontFamily::BOLD);
-  const char* text = cut.empty() ? title : cut.c_str();
+  pda_text::Fitted cut;
+  const char* text = pda_text::fit(renderer, UI_12_FONT_ID, title, maxText, EpdFontFamily::BOLD, cut);
+  if (!*text) return;
   const int width = std::min(textWidth, maxText) + 2 * TAB_TEXT_PADDING;
   const int y = ruleY - TAB_HEIGHT;
   renderer.fillRoundedRect(left, y, width, TAB_HEIGHT, TAB_RADIUS, false, true, false, false, Color::Black);
@@ -80,11 +81,23 @@ void ModernPdaTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, co
 Rect ModernPdaTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int frame = metrics.popupFrameThickness;
-  const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, message, EpdFontFamily::BOLD);
-  const int textHeight = renderer.getLineHeight(UI_12_FONT_ID);
+  const int screenWidth = renderer.getScreenWidth();
+  // A message wider than the panel wraps (up to three lines) inside the frame.
+  const int maxText = screenWidth - 2 * (metrics.popupMarginX + frame + 8);
+  int textWidth = renderer.getTextWidth(UI_12_FONT_ID, message, EpdFontFamily::BOLD);
+  std::vector<std::string> lines;
+  if (textWidth > maxText) {
+    lines = renderer.wrappedText(UI_12_FONT_ID, message, maxText, POPUP_MAX_LINES, EpdFontFamily::BOLD);
+    textWidth = 0;
+    for (const auto& line : lines) {
+      textWidth = std::max(textWidth, renderer.getTextWidth(UI_12_FONT_ID, line.c_str(), EpdFontFamily::BOLD));
+    }
+  }
+  const int lineCount = lines.empty() ? 1 : static_cast<int>(lines.size());
+  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
   const int w = textWidth + metrics.popupMarginX * 2;
-  const int h = textHeight + metrics.popupMarginY * 2;
-  const int x = (renderer.getScreenWidth() - w) / 2;
+  const int h = lineHeight * lineCount + metrics.popupMarginY * 2;
+  const int x = (screenWidth - w) / 2;
   const int y = static_cast<int>(renderer.getScreenHeight() * metrics.popupTopOffsetRatio);
 
   // Double rule: a heavy outer frame and a hairline inside it.
@@ -92,53 +105,16 @@ Rect ModernPdaTheme::drawPopup(const GfxRenderer& renderer, const char* message)
   renderer.fillRect(x, y, w, h, false);
   renderer.drawRect(x + 4, y + 4, w - 8, h - 8, true);
 
-  const int textX = x + (w - textWidth) / 2;
   const int textY = y + metrics.popupMarginY + metrics.popupTextBaselineOffsetY;
-  renderer.drawText(UI_12_FONT_ID, textX, textY, message, true, EpdFontFamily::BOLD);
-  renderer.displayBuffer();
-  return Rect{x, y, w, h};
-}
-
-void ModernPdaTheme::drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
-                                     const char* btn4) const {
-  if (buttonHintsHidden()) return;
-
-  const GfxRenderer::Orientation orientation = renderer.getOrientation();
-  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
-  const int width = renderer.getScreenWidth();
-  constexpr int height = ModernPdaMetrics::values.buttonHintsHeight;
-  const int top = renderer.getScreenHeight() - height;
-  const bool grayscale = renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute();
-  // Zero gray-plane bits leave the monochrome bar from the base pass intact.
-  renderer.fillRect(0, top, width, height, grayscale);
-  if (!grayscale) {
-    renderer.fillRect(0, top, width, 2, true);
-    // Label centres follow the front buttons, as BaseTheme's boxes do.
-    constexpr int boxWidth = 106;
-    constexpr int narrow[] = {25, 130, 245, 350};
-    constexpr int wide[] = {38, 154, 268, 384};
-    const int* boxes = width >= 528 ? wide : narrow;
-    const char* labels[] = {btn1, btn2, btn3, btn4};
-    // Home's Back is Resume: the one bold hint, as in composition D.
-    const char* resume = tr(STR_RESUME);
-    for (int i = 0; i < 4; ++i) {
-      if (i > 0) {
-        const int divider = (boxes[i - 1] + boxWidth + boxes[i]) / 2;
-        renderer.fillRect(divider, top + 10, 1, height - 18, true);
-      }
-      if (!labels[i] || !*labels[i]) continue;
-      const bool bold = i == 0 && std::strcmp(labels[i], resume) == 0;
-      const auto style = bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-      const int maxText = boxWidth - 8;
-      std::string cut;
-      if (renderer.getTextWidth(UI_10_FONT_ID, labels[i], style) > maxText) {
-        cut = renderer.truncatedText(UI_10_FONT_ID, labels[i], maxText, style);
-      }
-      const char* text = cut.empty() ? labels[i] : cut.c_str();
-      const int textWidth = renderer.getTextWidth(UI_10_FONT_ID, text, style);
-      const int textY = top + 2 + (height - 2 - renderer.getTextHeight(UI_10_FONT_ID)) / 2;
-      renderer.drawText(UI_10_FONT_ID, boxes[i] + (boxWidth - textWidth) / 2, textY, text, true, style);
+  if (lines.empty()) {
+    renderer.drawText(UI_12_FONT_ID, x + (w - textWidth) / 2, textY, message, true, EpdFontFamily::BOLD);
+  } else {
+    for (int i = 0; i < lineCount; ++i) {
+      const char* line = lines[i].c_str();
+      const int lineX = x + (w - renderer.getTextWidth(UI_12_FONT_ID, line, EpdFontFamily::BOLD)) / 2;
+      renderer.drawText(UI_12_FONT_ID, lineX, textY + i * lineHeight, line, true, EpdFontFamily::BOLD);
     }
   }
-  renderer.setOrientation(orientation);
+  renderer.displayBuffer();
+  return Rect{x, y, w, h};
 }
