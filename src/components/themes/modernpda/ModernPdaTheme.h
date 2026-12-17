@@ -34,8 +34,15 @@ class ModernPdaTheme : public BaseTheme {
   void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
                   bool backButton = true) const override;
   Rect drawPopup(const GfxRenderer& renderer, const char* message) const override;
+  // One hint bar: a full-width rule with dividers between the labels.
+  void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
+                       const char* btn4) const override;
 
   static constexpr int TAB_HEIGHT = 34;
-  // Draws the title tab whose bottom edge sits on `ruleY`, starting at `x`.
-  static void drawTitleTab(const GfxRenderer& renderer, int x, int ruleY, const char* title);
+  // Draws the title tab between `left` and `right`, its bottom edge on
+  // `ruleY`. A title too wide for that span is cut with an ellipsis.
+  static void drawTitleTab(const GfxRenderer& renderer, int left, int right, int ruleY, const char* title);
+  // Span the Home tab may use inside a one-row status band: after the shared
+  // header's clock (when shown) and before its battery.
+  static void homeTabSpan(const GfxRenderer& renderer, Rect band, int& left, int& right);
 };

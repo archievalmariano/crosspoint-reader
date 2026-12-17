@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "./FileBrowserActivity.h"
-#include "HomeSlots.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/CoverGridHomeUi.h"
@@ -16,10 +15,9 @@ class HomeActivity final : public Activity {
   std::unique_ptr<CoverGridHomeUi> coverGridUi;
   // Fork: Modern PDA Home (composition D). Set only under that theme.
   std::unique_ptr<PdaHomeUi> pdaUi;
-  pda_home::Layout pdaLayout;
-  PdaHomeUi::Labels pdaLabels;
-  int pdaFocus = pda_home::NONE;
-  int pdaColumn = 0;
+  // Buttons already held when Modern PDA Home appeared: their release (and
+  // repeats) belong to the screen that saw the press.
+  uint8_t pdaHeldAtEntry = 0;
   ButtonNavigator buttonNavigator;
   int selectorIndex = 0;
   bool recentsLoading = false;

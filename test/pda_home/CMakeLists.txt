@@ -8,6 +8,7 @@ target_include_directories(PdaHomeTest PRIVATE
 
 target_compile_definitions(PdaHomeTest PRIVATE
   PDA_ICON_REFERENCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/reference"
+  PDA_ICONS_ALL
 )
 
 target_link_libraries(PdaHomeTest PRIVATE

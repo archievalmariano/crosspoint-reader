@@ -36,6 +36,15 @@ void copyToField(char* dest, const char* src, const size_t maxLen) {
 
 }  // namespace
 
+static_assert(ui_theme_choice::CLASSIC == CrossPointSettings::CLASSIC &&
+                  ui_theme_choice::LYRA == CrossPointSettings::LYRA &&
+                  ui_theme_choice::LYRA_3_COVERS == CrossPointSettings::LYRA_3_COVERS &&
+                  ui_theme_choice::ROUNDEDRAFF == CrossPointSettings::ROUNDEDRAFF &&
+                  ui_theme_choice::COVER_GRID == CrossPointSettings::COVER_GRID &&
+                  ui_theme_choice::MODERN_PDA == CrossPointSettings::MODERN_PDA &&
+                  ui_theme_choice::THEME_COUNT == CrossPointSettings::UI_THEME_COUNT,
+              "ui_theme_choice must mirror CrossPointSettings::UI_THEME");
+
 void CrossPointSettings::validateFrontButtonMapping(CrossPointSettings& settings) {
   const uint8_t mapping[] = {settings.frontButtonBack, settings.frontButtonConfirm, settings.frontButtonLeft,
                              settings.frontButtonRight};
@@ -282,7 +291,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc) {
   longPressMenuFunction = clamp(doc["longPressMenuFunction"] | (uint8_t)LP_MENU_DISABLED,
                                 (uint8_t)LONG_PRESS_MENU_FUNCTION_COUNT, (uint8_t)LP_MENU_DISABLED);
   shortPwrBtn = clamp(doc["shortPwrBtn"] | (uint8_t)IGNORE, (uint8_t)SHORT_PWRBTN_COUNT, (uint8_t)IGNORE);
-  uiTheme = ui_theme_choice::sanitize(doc["uiTheme"] | (uint8_t)LYRA, UI_THEME_COUNT, LYRA);
+  uiTheme = ui_theme_choice::sanitize(doc["uiTheme"] | (uint8_t)LYRA);
   const uint8_t legacyDoublePwrBtn = doc["doubleClickPwrLight"].isNull()         ? defaultDoublePwrBtn()
                                      : (doc["doubleClickPwrLight"] | (uint8_t)1) ? (uint8_t)PWR_FRONTLIGHT
                                                                                  : (uint8_t)IGNORE;

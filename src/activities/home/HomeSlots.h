@@ -120,9 +120,11 @@ inline int stepLinear(const Layout& layout, const int focus, const int dir, cons
   return focus;
 }
 
-// Up/Down: move a row. The card sits above row 1 and spans all columns, so
-// leaving it lands on `column` of the row it enters. Wraps vertically.
-inline int stepRow(const Layout& layout, const int focus, const int dir, const bool hasCard, int& column) {
+// Up/Down: move a row in the remembered `column`, which the caller sets from
+// direct moves (Left/Right, taps, restored focus) only, so a detour through a
+// sparse row doesn't change it. The card sits above row 1 and spans all
+// columns. Wraps vertically.
+inline int stepRow(const Layout& layout, const int focus, const int dir, const bool hasCard, const int column) {
   // Rows: 0 = card, 1..3 = grid rows.
   constexpr int ROW_POSITIONS = ROWS + 1;
   int row;
@@ -130,7 +132,6 @@ inline int stepRow(const Layout& layout, const int focus, const int dir, const b
     row = 0;
   } else if (focus >= 0) {
     row = focus / COLUMNS + 1;
-    column = focus % COLUMNS;
   } else {
     // From rest: Down enters at the top (card, else row 1), Up at the bottom row.
     row = dir > 0 ? ROW_POSITIONS - 1 : 0;
@@ -158,27 +159,34 @@ inline int stepRow(const Layout& layout, const int focus, const int dir, const b
 // ActivityManager::goToApps(<its id>), so only that call consults this.
 class ReturnRoute {
  public:
-  void launchedFromHome() { fromHome = true; }
-  void launchedFromApps() { fromHome = false; }
-  // Called by goToApps(app). True means "go to Home instead"; consumes the origin.
+  // Home records which app it launched. Apps clears it.
+  void launchedFromHome(const AppId app) { homeApp = app; }
+  void launchedFromApps() { homeApp = AppId::None; }
+  // Called by goToApps(app). True means "go to Home instead": only for the
+  // app Home launched, so a launch that never started cannot redirect a
+  // later one. Consumes the origin and keeps the app as Home's focus.
   bool returnToHome(const AppId app) {
-    if (!fromHome) return false;
-    fromHome = false;
+    if (app == AppId::None || app != homeApp) return false;
+    homeApp = AppId::None;
     homeFocus = app;
     return true;
   }
-  // Home reads (and clears) the app cell to focus after a return.
+  // Any other way to Home (Home gesture, sleep) drops the origin; `focus` is
+  // the app being left, or None.
+  void leftForHome(const AppId focus) {
+    homeApp = AppId::None;
+    homeFocus = focus;
+  }
+  // Home reads (and clears) the app cell to focus.
   AppId takeHomeFocus() {
     const AppId app = homeFocus;
     homeFocus = AppId::None;
     return app;
   }
-  // Any other way back to Home (Home gesture, sleep, crash) drops the origin.
-  void reset() { fromHome = false; }
-  bool isFromHome() const { return fromHome; }
+  bool isFromHome() const { return homeApp != AppId::None; }
 
  private:
-  bool fromHome = false;
+  AppId homeApp = AppId::None;
   AppId homeFocus = AppId::None;
 };
 

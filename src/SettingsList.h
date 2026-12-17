@@ -280,42 +280,35 @@ inline SettingInfo buildDoublePowerButtonSetting() {
       "doublePwrBtn", StrId::STR_CAT_CONTROLS);
 }
 
-struct UiThemeOption {
-  StrId label;
-  uint8_t value;
-};
-
-// Menu order follows the persisted values, except that Cover Grid is offered
-// only on boards with PSRAM; Modern PDA keeps its value (5) on every board, so
-// the list maps by value rather than by position.
-inline std::vector<UiThemeOption> uiThemeOptions() {
-  std::vector<UiThemeOption> options = {{StrId::STR_THEME_CLASSIC, CrossPointSettings::CLASSIC},
-                                        {StrId::STR_THEME_LYRA, CrossPointSettings::LYRA},
-                                        {StrId::STR_THEME_LYRA_EXTENDED, CrossPointSettings::LYRA_3_COVERS},
-                                        {StrId::STR_THEME_ROUNDEDRAFF, CrossPointSettings::ROUNDEDRAFF}};
-  if (UITheme::supportsCoverGrid()) options.push_back({StrId::STR_THEME_COVER_GRID, CrossPointSettings::COVER_GRID});
-  options.push_back({StrId::STR_THEME_MODERN_PDA, CrossPointSettings::MODERN_PDA});
-  return options;
+inline StrId uiThemeLabel(const uint8_t value) {
+  switch (value) {
+    case CrossPointSettings::CLASSIC:
+      return StrId::STR_THEME_CLASSIC;
+    case CrossPointSettings::LYRA_3_COVERS:
+      return StrId::STR_THEME_LYRA_EXTENDED;
+    case CrossPointSettings::ROUNDEDRAFF:
+      return StrId::STR_THEME_ROUNDEDRAFF;
+    case CrossPointSettings::COVER_GRID:
+      return StrId::STR_THEME_COVER_GRID;
+    case CrossPointSettings::MODERN_PDA:
+      return StrId::STR_THEME_MODERN_PDA;
+    default:
+      return StrId::STR_THEME_LYRA;
+  }
 }
 
+// Menu order and stored values come from ui_theme_choice: the menu differs by
+// board, so entries map by value rather than by position.
 inline SettingInfo buildUiThemeSetting() {
+  uint8_t values[ui_theme_choice::THEME_COUNT];
+  const size_t count = ui_theme_choice::menuValues(UITheme::supportsCoverGrid(), values);
   std::vector<StrId> labels;
-  for (const auto& option : uiThemeOptions()) labels.push_back(option.label);
+  labels.reserve(count);
+  for (size_t i = 0; i < count; ++i) labels.push_back(uiThemeLabel(values[i]));
   return SettingInfo::DynamicEnum(
       StrId::STR_UI_THEME, std::move(labels),
-      []() -> uint8_t {
-        const auto options = uiThemeOptions();
-        uint8_t values[CrossPointSettings::UI_THEME_COUNT];
-        for (size_t i = 0; i < options.size(); ++i) values[i] = options[i].value;
-        // Cover Grid saved on a board without PSRAM renders as Lyra (index 1).
-        return ui_theme_choice::indexForValue(values, options.size(), SETTINGS.uiTheme, 1);
-      },
-      [](uint8_t index) {
-        const auto options = uiThemeOptions();
-        uint8_t values[CrossPointSettings::UI_THEME_COUNT];
-        for (size_t i = 0; i < options.size(); ++i) values[i] = options[i].value;
-        SETTINGS.uiTheme = ui_theme_choice::valueForIndex(values, options.size(), index, CrossPointSettings::LYRA);
-      },
+      []() -> uint8_t { return ui_theme_choice::indexForValue(UITheme::supportsCoverGrid(), SETTINGS.uiTheme); },
+      [](uint8_t index) { SETTINGS.uiTheme = ui_theme_choice::valueForIndex(UITheme::supportsCoverGrid(), index); },
       "uiTheme", StrId::STR_CAT_DISPLAY);
 }
 

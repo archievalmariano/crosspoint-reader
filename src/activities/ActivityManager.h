@@ -120,7 +120,7 @@ class ActivityManager {
   // Origin-aware return (Modern PDA Home). An app opened from that Home goes
   // back to Home from its top-level Back; one opened from Apps goes back to Apps.
   // Only the Modern PDA Home ever marks a Home launch, so other themes are unchanged.
-  void noteAppLaunchedFromHome() { appReturnRoute.launchedFromHome(); }
+  void noteAppLaunchedFromHome(const AppId app) { appReturnRoute.launchedFromHome(app); }
   void noteAppLaunchedFromApps() { appReturnRoute.launchedFromApps(); }
   // The app cell Home should focus after an app returned to it (None if not).
   AppId takeHomeAppFocus() { return appReturnRoute.takeHomeFocus(); }

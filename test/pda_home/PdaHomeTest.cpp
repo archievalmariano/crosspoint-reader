@@ -202,13 +202,13 @@ TEST(PdaHomeNav, FirstPressFromRestLandsOnAFocusableTarget) {
   const Layout layout = layoutFor(PRO_GPD, Service::None);
   EXPECT_EQ(pda_home::stepLinear(layout, pda_home::NONE, +1, true), pda_home::CARD);
   EXPECT_EQ(pda_home::stepLinear(layout, pda_home::NONE, -1, true), 8);
-  int column = 0;
-  EXPECT_EQ(pda_home::stepRow(layout, pda_home::NONE, +1, true, column), pda_home::CARD);
+  EXPECT_EQ(pda_home::stepRow(layout, pda_home::NONE, +1, true, 0), pda_home::CARD);
+  EXPECT_EQ(pda_home::stepRow(layout, pda_home::NONE, -1, true, 0), 6);
 }
 
-TEST(PdaHomeNav, UpDownMoveARowAndRememberTheColumn) {
+TEST(PdaHomeNav, UpDownMoveARowInTheRememberedColumn) {
   const Layout layout = layoutFor(X4_GD, Service::None);
-  int column = 0;
+  const int column = 2;                                        // set by the direct move to Transfer
   int focus = pda_home::stepRow(layout, 2, +1, true, column);  // Transfer -> Calculator
   EXPECT_EQ(focus, 5);
   focus = pda_home::stepRow(layout, focus, +1, true, column);  // -> Apps
@@ -223,15 +223,24 @@ TEST(PdaHomeNav, UpDownMoveARowAndRememberTheColumn) {
 
 TEST(PdaHomeNav, UpDownLandOnTheNearestFilledCellInARow) {
   const Layout layout = layoutFor(TOOLS_ONLY, Service::None);  // row 1: Calculator Calendar -
-  int column = 2;
-  EXPECT_EQ(pda_home::stepRow(layout, 2, +1, false, column), 4);
+  EXPECT_EQ(pda_home::stepRow(layout, 2, +1, false, 2), 4);
+}
+
+TEST(PdaHomeNav, ASparseRowDoesNotChangeTheRememberedColumn) {
+  // Codex M-06: Transfer, Down (Calendar: column 2 is empty), Down again
+  // must reach Apps in column 2, not Settings.
+  const Layout layout = layoutFor(TOOLS_ONLY, Service::None);
+  const int column = 2;
+  const int first = pda_home::stepRow(layout, 2, +1, false, column);
+  EXPECT_EQ(first, 4);
+  EXPECT_EQ(pda_home::stepRow(layout, first, +1, false, column), 8);
 }
 
 // ---- Origin-aware return --------------------------------------------------
 
 TEST(PdaHomeReturn, AppOpenedFromHomeReturnsToHomeFocusedOnIt) {
   pda_home::ReturnRoute route;
-  route.launchedFromHome();
+  route.launchedFromHome(AppId::Goto);
   EXPECT_TRUE(route.returnToHome(AppId::Goto));
   EXPECT_EQ(route.takeHomeFocus(), AppId::Goto);
   EXPECT_EQ(route.takeHomeFocus(), AppId::None);  // consumed
@@ -246,24 +255,39 @@ TEST(PdaHomeReturn, AppOpenedFromAppsReturnsToApps) {
 
 TEST(PdaHomeReturn, HomeThenAppsThenAppReturnsToApps) {
   pda_home::ReturnRoute route;
-  route.launchedFromApps();  // Home -> Apps
-  route.launchedFromApps();  // Apps -> app
+  route.launchedFromApps();  // the app is launched from Apps
   EXPECT_FALSE(route.returnToHome(AppId::Clock));
 }
 
 TEST(PdaHomeReturn, ReturnConsumesTheOriginSoALaterLauncherBackStaysInApps) {
   pda_home::ReturnRoute route;
-  route.launchedFromHome();
+  route.launchedFromHome(AppId::Dogear);
   EXPECT_TRUE(route.returnToHome(AppId::Dogear));
   EXPECT_FALSE(route.returnToHome(AppId::Dogear));
 }
 
-TEST(PdaHomeReturn, DefaultAndResetMeanApps) {
+TEST(PdaHomeReturn, ALaunchThatNeverStartedCannotRedirectAnotherApp) {
+  // Codex M-02: Home marks DOGEAR, its allocation fails, and later another
+  // app (or the zero-argument Apps request) reaches goToApps.
+  pda_home::ReturnRoute route;
+  route.launchedFromHome(AppId::Dogear);
+  EXPECT_FALSE(route.returnToHome(AppId::None));
+  EXPECT_FALSE(route.returnToHome(AppId::Calendar));
+  EXPECT_TRUE(route.isFromHome());
+}
+
+TEST(PdaHomeReturn, LeavingForHomeDropsTheOriginAndKeepsTheAppFocus) {
+  pda_home::ReturnRoute route;
+  route.launchedFromHome(AppId::Goto);
+  route.leftForHome(AppId::Goto);  // the Home gesture from inside GOTO
+  EXPECT_FALSE(route.returnToHome(AppId::Goto));
+  EXPECT_EQ(route.takeHomeFocus(), AppId::Goto);
+}
+
+TEST(PdaHomeReturn, DefaultMeansApps) {
   pda_home::ReturnRoute route;
   EXPECT_FALSE(route.returnToHome(AppId::Goto));  // other themes never mark a Home launch
-  route.launchedFromHome();
-  route.reset();  // e.g. the Home gesture went Home directly
-  EXPECT_FALSE(route.returnToHome(AppId::Goto));
+  EXPECT_FALSE(route.isFromHome());
 }
 
 // ---- Icons: the generated header decodes to the approved pixels -----------
@@ -286,12 +310,15 @@ TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsInDrawIconLayout) {
   const char* names[] = {"library",  "files", "transfer", "dogear",  "goto",        "onpoint", "calculator",
                          "calendar", "clock", "opds",     "plugins", "preferences", "apps",    "book"};
   static_assert(sizeof(names) / sizeof(names[0]) == static_cast<int>(pda_icons::Icon::Count));
-  constexpr int size = pda_icons::SIZE;
   for (int i = 0; i < static_cast<int>(pda_icons::Icon::Count); ++i) {
     SCOPED_TRACE(names[i]);
+    const auto icon = static_cast<pda_icons::Icon>(i);
+    const int size = pda_icons::sizeOf(icon);
+    EXPECT_EQ(size, icon == pda_icons::Icon::Resume ? 32 : 64);
     const auto reference = readPbm(std::string(PDA_ICON_REFERENCE_DIR) + "/" + names[i] + ".pbm");
     ASSERT_EQ(static_cast<int>(reference.size()), size);
-    const uint8_t* bitmap = pda_icons::bitmap(static_cast<pda_icons::Icon>(i));
+    const uint8_t* bitmap = pda_icons::bitmap(icon);
+    ASSERT_NE(bitmap, nullptr);  // PDA_ICONS_ALL builds every icon
     // GfxRenderer::drawIcon plots bitmap (row, col) at screen (size - 1 - row, col).
     int mismatches = 0;
     int ink = 0;
@@ -309,35 +336,42 @@ TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsInDrawIconLayout) {
   }
 }
 
-// ---- Theme setting: persisted values map by value, not menu position -------
+// ---- Theme setting: the production menu maps by value ---------------------
 
-// Persisted values (CrossPointSettings::UI_THEME): append-only.
-constexpr uint8_t CLASSIC = 0, LYRA = 1, LYRA_3 = 2, RAFF = 3, COVER_GRID = 4, MODERN_PDA = 5, THEME_COUNT = 6;
-// Menus as SettingsList builds them: without PSRAM (X4) and with it (X4 Pro).
-constexpr uint8_t MENU_NO_PSRAM[] = {CLASSIC, LYRA, LYRA_3, RAFF, MODERN_PDA};
-constexpr uint8_t MENU_PSRAM[] = {CLASSIC, LYRA, LYRA_3, RAFF, COVER_GRID, MODERN_PDA};
+using namespace ui_theme_choice;
 
-TEST(PdaThemeSetting, ModernPdaRoundTripsOnBothBoards) {
-  for (const auto& menu : {std::vector<uint8_t>(std::begin(MENU_NO_PSRAM), std::end(MENU_NO_PSRAM)),
-                           std::vector<uint8_t>(std::begin(MENU_PSRAM), std::end(MENU_PSRAM))}) {
-    for (uint8_t index = 0; index < menu.size(); ++index) {
-      const uint8_t value = ui_theme_choice::valueForIndex(menu.data(), menu.size(), index, LYRA);
-      EXPECT_EQ(ui_theme_choice::indexForValue(menu.data(), menu.size(), value, 1), index);
-      EXPECT_EQ(ui_theme_choice::sanitize(value, THEME_COUNT, LYRA), value);  // survives a save and load
+TEST(PdaThemeSetting, MenusPerBoard) {
+  uint8_t values[THEME_COUNT];
+  ASSERT_EQ(menuValues(false, values), 5u);  // X4: no Cover Grid
+  EXPECT_EQ(std::vector<uint8_t>(values, values + 5),
+            (std::vector<uint8_t>{CLASSIC, LYRA, LYRA_3_COVERS, ROUNDEDRAFF, MODERN_PDA}));
+  ASSERT_EQ(menuValues(true, values), 6u);  // X4 Pro
+  EXPECT_EQ(std::vector<uint8_t>(values, values + 6),
+            (std::vector<uint8_t>{CLASSIC, LYRA, LYRA_3_COVERS, ROUNDEDRAFF, COVER_GRID, MODERN_PDA}));
+}
+
+TEST(PdaThemeSetting, EveryMenuEntryRoundTripsOnBothBoards) {
+  for (const bool coverGrid : {false, true}) {
+    uint8_t values[THEME_COUNT];
+    const size_t count = menuValues(coverGrid, values);
+    for (uint8_t index = 0; index < count; ++index) {
+      const uint8_t value = valueForIndex(coverGrid, index);
+      EXPECT_EQ(indexForValue(coverGrid, value), index);
+      EXPECT_EQ(sanitize(value), value);  // survives a save and load
     }
-    // The last entry is Modern PDA on both boards, stored as 5.
-    EXPECT_EQ(ui_theme_choice::valueForIndex(menu.data(), menu.size(), menu.size() - 1, LYRA), MODERN_PDA);
+    EXPECT_EQ(valueForIndex(coverGrid, static_cast<uint8_t>(count - 1)), MODERN_PDA);
   }
 }
 
 TEST(PdaThemeSetting, CoverGridSavedOnABoardWithoutPsramShowsAsLyra) {
-  EXPECT_EQ(ui_theme_choice::indexForValue(MENU_NO_PSRAM, 5, COVER_GRID, 1), 1);
+  EXPECT_EQ(indexForValue(false, COVER_GRID), LYRA_INDEX);
+  EXPECT_EQ(sanitize(COVER_GRID), COVER_GRID);  // kept on the card for a PSRAM board
 }
 
-TEST(PdaThemeSetting, UnknownStoredValuesLoadAsLyra) {
-  EXPECT_EQ(ui_theme_choice::sanitize(6, THEME_COUNT, LYRA), LYRA);
-  EXPECT_EQ(ui_theme_choice::sanitize(255, THEME_COUNT, LYRA), LYRA);
-  EXPECT_EQ(ui_theme_choice::valueForIndex(MENU_PSRAM, 6, 9, LYRA), LYRA);
+TEST(PdaThemeSetting, UnknownValuesLoadAsLyra) {
+  EXPECT_EQ(sanitize(6), LYRA);
+  EXPECT_EQ(sanitize(255), LYRA);
+  EXPECT_EQ(valueForIndex(true, 9), LYRA);
 }
 
 }  // namespace

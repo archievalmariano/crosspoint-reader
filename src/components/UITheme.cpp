@@ -36,7 +36,9 @@ bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes 
 
 bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
 
-bool UITheme::hasPdaHome() { return SETTINGS.uiTheme == CrossPointSettings::MODERN_PDA; }
+// The loaded theme, not the setting: if the theme failed to allocate, the
+// previous chrome is still in place and Home stays the standard one.
+bool UITheme::hasPdaHome() { return instance.pdaActive; }
 
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
@@ -86,6 +88,7 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
       currentMetrics = &Lyra3CoversMetrics::values;
       break;
   }
+  pdaActive = type == CrossPointSettings::MODERN_PDA;
   metricsValid = false;
 }
 

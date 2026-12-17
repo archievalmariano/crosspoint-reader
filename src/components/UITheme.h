@@ -65,6 +65,7 @@ class UITheme {
   mutable ThemeMetrics adjustedMetrics;
   mutable bool metricsValid = false;
   mutable bool metricsForHiddenHints = false;
+  bool pdaActive = false;  // Modern PDA theme loaded
 };
 
 // Helper macro to access current theme

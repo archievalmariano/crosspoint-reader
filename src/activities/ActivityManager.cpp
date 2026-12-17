@@ -393,8 +393,15 @@ void ActivityManager::goToDogear() {
 
 void ActivityManager::goToApps(const AppId focus) {
   if (appReturnRoute.returnToHome(focus)) {
-    goHome();
-    return;
+    // Opened from the Modern PDA Home: return there, focused on the app. If
+    // Home can't be allocated, fall through to the checked Apps path below.
+    auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput);
+    if (home) {
+      replaceActivity(std::move(home));
+      return;
+    }
+    LOG_ERR("ACT", "OOM: Home activity for app return; trying Apps");
+    appReturnRoute.takeHomeFocus();  // the origin stays consumed: Apps owns the return now
   }
   // The current activity is still alive while the next one is allocated (the
   // replace is deferred), so both allocations are checked: fall back to Home,
@@ -460,7 +467,18 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh) {
-  appReturnRoute.reset();
+  AppId leavingApp = AppId::None;
+  if (currentActivity) {
+    // The Modern PDA Home focuses the app being left when it has a cell.
+    const auto& name = currentActivity->name;
+    if (name == "Goto") leavingApp = AppId::Goto;
+    if (name == "OnPoint") leavingApp = AppId::OnPoint;
+    if (name == "Dogear") leavingApp = AppId::Dogear;
+    if (name == "Calculator") leavingApp = AppId::Calculator;
+    if (name == "Calendar") leavingApp = AppId::Calendar;
+    if (name == "Clock") leavingApp = AppId::Clock;
+  }
+  appReturnRoute.leftForHome(initialMenuItem == HomeMenuItem::NONE ? leavingApp : AppId::None);
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
     if (activityName == "FileBrowser") {
