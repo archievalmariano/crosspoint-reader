@@ -842,6 +842,9 @@ void HomeActivity::activatePdaFocus() {
 
 void HomeActivity::loopPdaHome() {
   const auto own = ownPdaInput();
+  // The left-edge Back swipe (reported as Back) is touch input: it follows the
+  // touch channel, and only the front Back button follows the buttons.
+  const bool backGesture = mappedInput.wasBackGesture();
 
   if (own.touch) {
     int tapX = 0;
@@ -862,11 +865,15 @@ void HomeActivity::loopPdaHome() {
       requestUpdate();
       return;
     }
+    // Back is otherwise unused on Home: it resumes the most recent book.
+    if (backGesture) {
+      resumePdaBook();
+      return;
+    }
   }
   if (!own.buttons) return;
 
-  // Back is otherwise unused on Home: it resumes the most recent book.
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading) {
+  if (!backGesture && mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading) {
     resumePdaBook();
     return;
   }

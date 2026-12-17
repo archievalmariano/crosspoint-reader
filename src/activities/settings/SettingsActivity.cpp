@@ -312,6 +312,7 @@ void SettingsActivity::toggleSelectedSetting() {
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     // Toggle the boolean value using the member pointer
     const bool currentValue = SETTINGS.*(setting.valuePtr);
+    RenderLock lock;
     SETTINGS.*(setting.valuePtr) = !currentValue;
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
@@ -320,16 +321,18 @@ void SettingsActivity::toggleSelectedSetting() {
       const auto valuePtr = setting.valuePtr;
       optionPopup.show(setting.nameId, enumLabels.data(), static_cast<int>(enumLabels.size()), currentValue,
                        [this, valuePtr, sleepScreenChanged, quickResumeTimeoutChanged](int idx) {
+                         // A queued repaint may be drawing these rows: change them under the lock.
+                         RenderLock lock;
                          SETTINGS.*valuePtr = idx;
                          syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
                          SETTINGS.saveToFile();
-                         RenderLock lock;
                          rebuildSettings();
                          applyUiSettingChange(valuePtr);
                        });
       requestUpdate();
       return;
     }
+    RenderLock lock;
     SETTINGS.*(setting.valuePtr) = (currentValue + 1) % static_cast<uint8_t>(enumLabels.size());
   } else if (setting.type == SettingType::ENUM && setting.valueGetter && setting.valueSetter) {
     const uint8_t totalValues = setting.enumStringValues.empty()
@@ -340,10 +343,10 @@ void SettingsActivity::toggleSelectedSetting() {
       const auto valueSetter = setting.valueSetter;
       const bool uiThemeChanged = setting.nameId == StrId::STR_UI_THEME;
       auto onSelect = [this, valueSetter, sleepScreenChanged, quickResumeTimeoutChanged, uiThemeChanged](int idx) {
+        RenderLock lock;
         valueSetter(idx);
         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
         SETTINGS.saveToFile();
-        RenderLock lock;
         rebuildSettings();
         if (uiThemeChanged) applyUiSettingChange(&CrossPointSettings::uiTheme);
       };
@@ -357,9 +360,11 @@ void SettingsActivity::toggleSelectedSetting() {
       requestUpdate();
       return;
     }
+    RenderLock lock;
     setting.valueSetter((cur + 1) % totalValues);
   } else if (setting.type == SettingType::VALUE && setting.valuePtr != nullptr) {
     const int8_t currentValue = SETTINGS.*(setting.valuePtr);
+    RenderLock lock;
     if (currentValue + setting.valueRange.step > setting.valueRange.max) {
       SETTINGS.*(setting.valuePtr) = setting.valueRange.min;
     } else {
@@ -566,6 +571,7 @@ void SettingsActivity::toggleSelectedSetting() {
             }
           }
           if (!applied) return;
+          RenderLock lock;
           if (strcmp(name, SETTINGS.uiFontFamilyName) != 0) {
             snprintf(SETTINGS.uiFontFamilyName, sizeof(SETTINGS.uiFontFamilyName), "%s", name);
             SETTINGS.saveToFile();
@@ -579,6 +585,7 @@ void SettingsActivity::toggleSelectedSetting() {
         static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
         optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
           if (idx == 2) return;
+          RenderLock lock;
           SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
           // Turning plugins on brings back a dismissed Plugin Hub install row.
           if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
