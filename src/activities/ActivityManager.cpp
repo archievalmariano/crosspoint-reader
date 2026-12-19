@@ -392,7 +392,7 @@ void ActivityManager::goToDogear() {
 }
 #endif
 
-void ActivityManager::goToApps(const AppId focus) {
+void ActivityManager::goToApps(const AppId focus, const std::optional<pda_home::Service> homeService) {
   // Opened from the Modern PDA Home: return there; otherwise Apps.
   const auto toHome = [&] {
     auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput);
@@ -409,7 +409,7 @@ void ActivityManager::goToApps(const AppId focus) {
   const auto toApps = [&] {
     app_registry::LaunchOutcome outcome;
     auto activity = app_registry::launchWithFallback<Activity>(
-        [&] { return makeUniqueNoThrow<AppsActivity>(renderer, mappedInput, focus); },
+        [&] { return makeUniqueNoThrow<AppsActivity>(renderer, mappedInput, focus, homeService); },
         [&] { return makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, HomeMenuItem::APPS); }, outcome);
     if (outcome == app_registry::LaunchOutcome::None) {
       LOG_ERR("ACT", "OOM: Apps and Home activities; staying on current activity");

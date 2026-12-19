@@ -494,6 +494,89 @@ TEST(PdaTitleWrap, MultibyteCharactersAreNeverSplit) {
             (Lines{"\xC3\xA9\xC3\xA9", "\xC3\xA9\xE2\x80\xA6"}));
 }
 
+TEST(PdaTitleWrap, APunctuationBreakNeverCutsATitleThatFitWithoutIt) {
+  // Codex r11: "AI-" / "Internation…" would hide a title the 18 Dec rule showed whole.
+  EXPECT_EQ(wrap("AI-Internationalization", 130, 2), (Lines{"AI-Internatio", "nalization"}));
+  EXPECT_EQ(wrap("AI\xE2\x80\x94Internationalization", 130, 2), (Lines{"AI\xE2\x80\x94Internatio", "nalization"}));
+  EXPECT_EQ(wrap("AI/Internationalization", 130, 2), (Lines{"AI/Internatio", "nalization"}));
+}
+
+TEST(PdaTitleWrap, NeverAdvancesPastTheBufferUnseen) {
+  // Codex r11: 'A', 95 two-byte combining marks, 'Z' (192 bytes); 'Z' must not vanish.
+  std::string text = "A";
+  for (int i = 0; i < 95; ++i) text += "\xCC\x81";
+  text += "Z";
+  const Lines two = wrap(text.c_str(), 100000, 2);
+  ASSERT_EQ(two.size(), 2u);
+  EXPECT_EQ(two[0].size(), 191u);
+  EXPECT_EQ(two[1], "Z");
+  const Lines one = wrap(text.c_str(), 100000, 1);
+  ASSERT_EQ(one.size(), 1u);
+  EXPECT_EQ(one[0].substr(one[0].size() - 3), "\xE2\x80\xA6");
+}
+
+// The 18 Dec two-line rule (35829c0c `wrapTwo`), measured by `fakeWidth`.
+size_t baseShown(const std::string& title, const int maxWidth) {
+  const char* text = title.c_str();
+  const size_t length = title.size();
+  if (length < pda_text::FIT_BYTES && fakeWidth(text) <= maxWidth) return length;
+  pda_text::Fitted scratch;
+  const size_t prefix = pda_text::fitPrefixBy(fakeWidth, text, length, maxWidth, "", scratch);
+  if (prefix == 0) return 0;
+  size_t cut = prefix;
+  if (prefix < length && text[prefix] != ' ') {
+    for (size_t i = prefix; i > 0; --i) {
+      if (text[i - 1] == ' ') {
+        cut = i - 1;
+        break;
+      }
+    }
+    if (cut == prefix || cut == 0) cut = prefix;
+  }
+  size_t rest = cut;
+  while (text[rest] == ' ') ++rest;
+  if (!text[rest]) return length;
+  if (length - rest < pda_text::FIT_BYTES && fakeWidth(text + rest) <= maxWidth) return length;
+  return rest + pda_text::fitPrefixBy(fakeWidth, text + rest, length - rest, maxWidth, pda_text::ELLIPSIS, scratch);
+}
+
+TEST(PdaTitleWrap, EveryTitleTheBaseShowedWholeStaysWhole) {
+  // Deterministic sample of words joined by spaces, hyphens, dashes and slashes.
+  const char* joins[] = {" ", " ", "-", "\xE2\x80\x94", "/"};
+  uint32_t seed = 12345;
+  const auto next = [&seed](const uint32_t n) {
+    seed = seed * 1103515245u + 12345u;
+    return (seed >> 16) % n;
+  };
+  int checked = 0;
+  for (int trial = 0; trial < 5000; ++trial) {
+    std::string title;
+    const int words = 1 + static_cast<int>(next(5));
+    for (int w = 0; w < words; ++w) {
+      if (w > 0) title += joins[next(5)];
+      const int letters = 1 + static_cast<int>(next(14));
+      for (int c = 0; c < letters; ++c) title += static_cast<char>('a' + next(26));
+    }
+    const int maxWidth = 60 + 10 * static_cast<int>(next(10));
+    if (baseShown(title, maxWidth) < title.size()) continue;
+    ++checked;
+    for (const int maxLines : {2, 3}) {
+      std::string shown;
+      for (const auto& line : wrap(title.c_str(), maxWidth, maxLines)) shown += line;
+      std::string expected;
+      for (const char ch : title) {
+        if (ch != ' ') expected += ch;
+      }
+      std::string got;
+      for (const char ch : shown) {
+        if (ch != ' ') got += ch;
+      }
+      EXPECT_EQ(got, expected) << title << " @" << maxWidth << " x" << maxLines;
+    }
+  }
+  EXPECT_GT(checked, 1000);
+}
+
 // ---- Icons: the generated header decodes to the approved pixels -----------
 
 std::vector<std::vector<int>> readPbm(const std::string& path) {

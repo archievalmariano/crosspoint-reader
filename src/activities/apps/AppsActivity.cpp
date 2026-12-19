@@ -13,20 +13,22 @@
 
 namespace fui = freeink::ui;
 
-AppsActivity::AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const AppId focus)
-    : UiListActivity("Apps", renderer, mappedInput), focus(focus) {}
+AppsActivity::AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const AppId focus,
+                           const std::optional<pda_home::Service> homeService)
+    : UiListActivity("Apps", renderer, mappedInput), focus(focus), homeService(homeService) {}
 
 void AppsActivity::onEnter() {
   UiListActivity::onEnter();
 
   // Under Modern PDA this is Home's More: it lists only the apps not on Home
-  // (the same layout Home builds), each with its Home icon. If that leaves
-  // nothing (only reachable by an app's Back), it lists every app.
+  // (the layout of the Home that opened it, or else the one Home would build
+  // now), each with its Home icon. If that leaves nothing (only reachable by
+  // an app's Back), it lists every app.
   more = UITheme::hasPdaHome();
   pda_home::Layout home;
   if (more) {
-    home = pda_home::makeLayout(app_catalog::isAvailable,
-                                pda_home::serviceFor(SETTINGS.pluginsEnabled != 0, OPDS_STORE.hasServers()));
+    home = pda_home::makeLayout(app_catalog::isAvailable, homeService.value_or(pda_home::serviceFor(
+                                                              SETTINGS.pluginsEnabled != 0, OPDS_STORE.hasServers())));
   }
 
   // Rows cover only the apps this board can run; `tableIndex` maps back to the catalog.

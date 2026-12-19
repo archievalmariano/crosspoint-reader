@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "activities/UiListActivity.h"
 #include "activities/apps/AppCatalog.h"
 #include "activities/apps/AppRegistry.h"
+#include "activities/home/HomeSlots.h"
 
 /**
  * Launcher for custom firmware apps (GOTO/TOGO, ON POINT),
@@ -16,7 +18,8 @@
  */
 class AppsActivity final : public UiListActivity {
  public:
-  AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, AppId focus);
+  AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, AppId focus,
+               std::optional<pda_home::Service> homeService = std::nullopt);
 
   void onEnter() override;
 
@@ -31,6 +34,7 @@ class AppsActivity final : public UiListActivity {
   const char* headerTitle() const override;
 
   const AppId focus;
+  const std::optional<pda_home::Service> homeService;
   // Modern PDA: Home's More (apps not on Home, with icons).
   bool more = false;
   int appCount = 0;

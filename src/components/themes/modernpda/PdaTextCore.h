@@ -31,16 +31,18 @@ inline void compose(Fitted& out, const char* text, size_t length, const char* su
 }
 
 // The longest UTF-8 prefix of text[0, length) that, followed by `suffix`,
-// fits `maxWidth`. Returns its length in bytes (0 if even one character
-// doesn't fit).
+// fits `maxWidth` and the buffer. Returns its length in bytes (0 if even one
+// character doesn't fit), so callers advance only past what is shown.
 template <typename Width>
 size_t fitPrefixBy(const Width& width, const char* text, const size_t length, const int maxWidth, const char* suffix,
                    Fitted& scratch) {
+  const size_t room = FIT_BYTES - 1 - std::strlen(suffix);
   size_t best = 0;
   size_t end = 0;
   while (end < length) {
     size_t next = end + 1;
     while (next < length && isContinuation(text[next])) ++next;
+    if (next > room) break;
     compose(scratch, text, next, suffix);
     if (width(scratch.text) > maxWidth) break;
     best = next;
@@ -75,9 +77,9 @@ inline size_t breakAfterLength(const char* text, const size_t end) {
 }
 
 // The best break at or before `prefix` bytes (which fit): the latest
-// position that is before a space or after a hyphen, dash or slash, with
-// something left on the line. 0 if there is none (one long word).
-inline size_t breakBefore(const char* text, const size_t prefix) {
+// position before a space or, with `marks`, just after a hyphen, dash or
+// slash, with something left on the line. 0 if there is none (one long word).
+inline size_t breakBefore(const char* text, const size_t prefix, const bool marks) {
   for (size_t end = prefix; end > 0; --end) {
     if (text[end] == ' ') {
       // Before a run of spaces: the line keeps no trailing space.
@@ -86,46 +88,72 @@ inline size_t breakBefore(const char* text, const size_t prefix) {
       if (cut > 0) return cut;
       continue;
     }
-    const size_t mark = breakAfterLength(text, end);
+    const size_t mark = marks ? breakAfterLength(text, end) : 0;
     if (mark > 0 && end > mark && text[end] != '\0') return end;
   }
   return 0;
 }
 
-// Splits `text` into at most `maxLines` lines of `maxWidth` (1..LINES),
-// breaking before spaces and after hyphens, dashes and slashes where
-// possible; a single word too long for a line is cut inside it. The last
-// line ends in an ellipsis if text remains. Returns the number of lines.
+// One wrapping pass. `lines` may be null to measure only. Returns the line
+// count; `shown` is the number of source bytes displayed (all of them when
+// nothing is cut).
 template <typename Width>
-int wrapLinesBy(const Width& width, const char* text, const int maxWidth, Fitted* lines, const int maxLines) {
+int wrapPass(const Width& width, const char* text, const int maxWidth, Fitted* lines, const int maxLines,
+             const bool marks, size_t& shown) {
+  shown = 0;
   if (!text || maxLines <= 0 || maxWidth <= 0) return 0;
+  const char* const start = text;
   while (*text == ' ') ++text;
   int count = 0;
+  Fitted scratch;
   while (*text && count < maxLines) {
     const size_t length = std::strlen(text);
+    const bool fits = length < FIT_BYTES && width(text) <= maxWidth;
+    if (fits) {
+      if (lines) compose(lines[count], text, length, "");
+      ++count;
+      text += length;
+      break;
+    }
     if (count == maxLines - 1) {
-      const char* last = fitBy(width, text, maxWidth, lines[count]);
-      if (!*last) break;
-      if (last != lines[count].text) compose(lines[count], last, std::strlen(last), "");
+      // Last line: as much as fits before an ellipsis.
+      const size_t keep = fitPrefixBy(width, text, length, maxWidth, ELLIPSIS, scratch);
+      if (keep == 0) break;
+      if (lines) compose(lines[count], text, keep, ELLIPSIS);
       ++count;
-      break;
+      shown = static_cast<size_t>(text - start) + keep;
+      return count;
     }
-    if (length < FIT_BYTES && width(text) <= maxWidth) {
-      compose(lines[count], text, length, "");
-      ++count;
-      break;
-    }
-    Fitted scratch;
     const size_t prefix = fitPrefixBy(width, text, length, maxWidth, "", scratch);
     if (prefix == 0) break;
-    size_t cut = breakBefore(text, prefix);
+    size_t cut = breakBefore(text, prefix, marks);
     if (cut == 0) cut = prefix;  // one long word: cut inside it
-    compose(lines[count], text, cut, "");
+    if (lines) compose(lines[count], text, cut, "");
     ++count;
     text += cut;
     while (*text == ' ') ++text;
   }
+  shown = static_cast<size_t>(text - start);
   return count;
+}
+
+// Splits `text` into at most `maxLines` lines of `maxWidth` (1..LINES). It
+// breaks before spaces and after hyphens, dashes and slashes where possible;
+// a word too long for a line is cut inside it, and the last line ends in an
+// ellipsis if text remains. When that cuts the title, the space-only wrap
+// (the 18 Dec rule) is used instead if it shows more, so no title that fit
+// before is cut now. Returns the number of lines.
+template <typename Width>
+int wrapLinesBy(const Width& width, const char* text, const int maxWidth, Fitted* lines, const int maxLines) {
+  if (!text) return 0;
+  const size_t total = std::strlen(text);
+  size_t shown = 0;
+  const int count = wrapPass(width, text, maxWidth, lines, maxLines, true, shown);
+  if (shown >= total) return count;
+  size_t spaceShown = 0;
+  wrapPass(width, text, maxWidth, static_cast<Fitted*>(nullptr), maxLines, false, spaceShown);
+  if (spaceShown <= shown) return count;
+  return wrapPass(width, text, maxWidth, lines, maxLines, false, spaceShown);
 }
 
 }  // namespace pda_text

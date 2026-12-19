@@ -816,7 +816,8 @@ void HomeActivity::activatePdaFocus() {
       onSettingsOpen();
       break;
     case pda_home::CellKind::More:
-      onAppsOpen();
+      // More lists what this Home doesn't show, so it takes Home's service.
+      activityManager.goToApps(AppId::None, pda.service);
       break;
     case pda_home::CellKind::Service:
       if (pda.service == pda_home::Service::Plugins) {

@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -108,7 +109,8 @@ class ActivityManager {
   void goToCalculator();
   void goToClock();
   // Custom-app launcher; `focus` selects that app's row (first row when None or absent).
-  void goToApps(AppId focus = AppId::None);
+  // `homeService`: the service on the Modern PDA Home that opened More.
+  void goToApps(AppId focus = AppId::None, std::optional<pda_home::Service> homeService = std::nullopt);
   void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);
