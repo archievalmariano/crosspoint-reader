@@ -9,6 +9,7 @@
 #include "UiThemeChoice.h"
 #include "activities/home/HomeSlots.h"
 #include "components/icons/pdaIcons.h"
+#include "components/themes/modernpda/PdaTextCore.h"
 #include "util/PowerButtonClickInput.h"
 
 namespace {
@@ -60,8 +61,8 @@ std::string describe(const Layout& layout) {
       case CellKind::Settings:
         out += "Settings";
         break;
-      case CellKind::Apps:
-        out += "Apps";
+      case CellKind::More:
+        out += "More";
         break;
       case CellKind::Service:
         out += "Service";
@@ -99,26 +100,32 @@ std::string describe(const Layout& layout) {
   return out;
 }
 
-// ---- Slot rule: the approved compositions --------------------------------
-
-TEST(PdaHomeSlots, X4WithoutService) {
-  EXPECT_EQ(describe(layoutFor(X4_GD, Service::None)),
-            "Library Files Transfer DOGEAR GOTO Calculator Calendar Settings Apps");
+// Navigation tests use a full bottom row whatever the package leaves in More.
+Layout withMore(Layout layout) {
+  layout.cells[8].kind = CellKind::More;
+  return layout;
 }
 
-TEST(PdaHomeSlots, X4WithOpdsMovesCalendarToApps) {
+// ---- Slot rule: the approved compositions --------------------------------
+
+TEST(PdaHomeSlots, X4WithoutServiceHasEveryAppOnHomeSoNoMore) {
+  EXPECT_EQ(describe(layoutFor(X4_GD, Service::None)),
+            "Library Files Transfer DOGEAR GOTO Calculator Calendar Settings -");
+}
+
+TEST(PdaHomeSlots, X4WithOpdsMovesCalendarToMore) {
   EXPECT_EQ(describe(layoutFor(X4_GD, Service::Opds)),
-            "Library Files Transfer DOGEAR GOTO Calculator Service Settings Apps");
+            "Library Files Transfer DOGEAR GOTO Calculator Service Settings More");
 }
 
 TEST(PdaHomeSlots, ProWithoutServiceUsesCalculatorInTheSpareCell) {
   EXPECT_EQ(describe(layoutFor(PRO_GPD, Service::None)),
-            "Library Files Transfer DOGEAR GOTO ON_POINT Calculator Settings Apps");
+            "Library Files Transfer DOGEAR GOTO ON_POINT Calculator Settings More");
 }
 
-TEST(PdaHomeSlots, ProWithOpdsMovesCalculatorToApps) {
+TEST(PdaHomeSlots, ProWithOpdsMovesCalculatorToMore) {
   EXPECT_EQ(describe(layoutFor(PRO_GPD, Service::Opds)),
-            "Library Files Transfer DOGEAR GOTO ON_POINT Service Settings Apps");
+            "Library Files Transfer DOGEAR GOTO ON_POINT Service Settings More");
 }
 
 TEST(PdaHomeSlots, PluginsTakeTheSameCellAsOpds) {
@@ -128,9 +135,9 @@ TEST(PdaHomeSlots, PluginsTakeTheSameCellAsOpds) {
 
 TEST(PdaHomeSlots, ToolsOnlyBuildFillsWithToolsAndLeavesAGap) {
   EXPECT_EQ(describe(layoutFor(TOOLS_ONLY, Service::None)),
-            "Library Files Transfer Calculator Calendar - - Settings Apps");
+            "Library Files Transfer Calculator Calendar - - Settings -");
   EXPECT_EQ(describe(layoutFor(TOOLS_ONLY, Service::Opds)),
-            "Library Files Transfer Calculator Calendar Service - Settings Apps");
+            "Library Files Transfer Calculator Calendar Service - Settings -");
 }
 
 // ---- Slot rule: invariants across packages and services -------------------
@@ -145,7 +152,10 @@ TEST(PdaHomeSlots, InvariantsHoldForEveryPackageAndService) {
       EXPECT_EQ(layout.cells[1].kind, CellKind::Files);
       EXPECT_EQ(layout.cells[2].kind, CellKind::Transfer);
       EXPECT_EQ(layout.cells[7].kind, CellKind::Settings);
-      EXPECT_EQ(layout.cells[8].kind, CellKind::Apps);
+      // More exactly when an available app is not on Home.
+      bool left = false;
+      for (const AppId id : package->apps) left = left || !pda_home::onHome(layout, id);
+      EXPECT_EQ(layout.cells[8].kind, left ? CellKind::More : CellKind::Empty);
       // The service appears exactly when configured.
       EXPECT_EQ(pda_home::cellForKind(layout, CellKind::Service) >= 0, service != Service::None);
       // Each app at most once; only available apps.
@@ -181,7 +191,7 @@ TEST(PdaHomeSlots, StandaloneAppsFollowTheFixedHomeRankNotTheAlphabet) {
 // ---- Navigation -----------------------------------------------------------
 
 TEST(PdaHomeNav, LeftRightWalkCardThenCellsAndWrap) {
-  const Layout layout = layoutFor(X4_GD, Service::None);
+  const Layout layout = withMore(layoutFor(X4_GD, Service::None));
   int focus = pda_home::CARD;
   std::vector<int> seen;
   for (int i = 0; i < 10; ++i) {
@@ -193,7 +203,7 @@ TEST(PdaHomeNav, LeftRightWalkCardThenCellsAndWrap) {
 }
 
 TEST(PdaHomeNav, LeftRightSkipEmptyCellsAndTheMissingCard) {
-  const Layout layout = layoutFor(TOOLS_ONLY, Service::None);  // cells 5 and 6 empty
+  const Layout layout = withMore(layoutFor(TOOLS_ONLY, Service::None));  // cells 5 and 6 empty
   EXPECT_EQ(pda_home::stepLinear(layout, 4, +1, false), 7);
   EXPECT_EQ(pda_home::stepLinear(layout, 8, +1, false), 0);
   EXPECT_EQ(pda_home::stepLinear(layout, 7, -1, false), 4);
@@ -208,11 +218,11 @@ TEST(PdaHomeNav, FirstPressFromRestLandsOnAFocusableTarget) {
 }
 
 TEST(PdaHomeNav, UpDownMoveARowInTheRememberedColumn) {
-  const Layout layout = layoutFor(X4_GD, Service::None);
+  const Layout layout = withMore(layoutFor(X4_GD, Service::None));
   const int column = 2;                                        // set by the direct move to Transfer
   int focus = pda_home::stepRow(layout, 2, +1, true, column);  // Transfer -> Calculator
   EXPECT_EQ(focus, 5);
-  focus = pda_home::stepRow(layout, focus, +1, true, column);  // -> Apps
+  focus = pda_home::stepRow(layout, focus, +1, true, column);  // -> More
   EXPECT_EQ(focus, 8);
   focus = pda_home::stepRow(layout, focus, +1, true, column);  // wraps to the card
   EXPECT_EQ(focus, pda_home::CARD);
@@ -229,8 +239,8 @@ TEST(PdaHomeNav, UpDownLandOnTheNearestFilledCellInARow) {
 
 TEST(PdaHomeNav, ASparseRowDoesNotChangeTheRememberedColumn) {
   // Codex M-06: Transfer, Down (Calendar: column 2 is empty), Down again
-  // must reach Apps in column 2, not Settings.
-  const Layout layout = layoutFor(TOOLS_ONLY, Service::None);
+  // must reach More in column 2, not Settings.
+  const Layout layout = withMore(layoutFor(TOOLS_ONLY, Service::None));
   const int column = 2;
   const int first = pda_home::stepRow(layout, 2, +1, false, column);
   EXPECT_EQ(first, 4);
@@ -337,9 +347,10 @@ TEST(PdaHomeFocus, TheLaunchedCellIsFocusedHoweverHomeIsReentered) {
   EXPECT_EQ(route.restoreFocus(layout, true, Service::None), gotoCell);
 }
 
-TEST(PdaHomeFocus, AnAppOpenedThroughAppsFocusesTheAppsCell) {
-  const Layout layout = layoutFor(X4_GD, Service::None);
-  const int appsCell = pda_home::cellForKind(layout, CellKind::Apps);
+TEST(PdaHomeFocus, AnAppOpenedThroughMoreFocusesTheMoreCell) {
+  const Layout layout = layoutFor(PRO_GPD, Service::None);
+  const int appsCell = pda_home::cellForKind(layout, CellKind::More);
+  ASSERT_EQ(appsCell, 8);
   pda_home::ReturnRoute route;
   route.rememberCell(layout.cells[appsCell], Service::None);
   route.launchedFromApps();
@@ -347,7 +358,7 @@ TEST(PdaHomeFocus, AnAppOpenedThroughAppsFocusesTheAppsCell) {
 }
 
 TEST(PdaHomeFocus, TheRememberedCellFollowsItsContentNotItsPosition) {
-  // OPDS appears and moves Calendar to Apps: the remembered Calendar is gone.
+  // OPDS appears and moves Calendar to More: the remembered Calendar is gone.
   const Layout without = layoutFor(X4_GD, Service::None);
   const Layout with = layoutFor(X4_GD, Service::Opds);
   const int calendar = pda_home::cellForApp(without, AppId::Calendar);
@@ -395,6 +406,94 @@ TEST(PdaHomeInput, APowerClickIsPendingUntilItsSingleClickIsEmitted) {
   EXPECT_FALSE(click.isPending());
 }
 
+// ---- More: what Home leaves to the launcher --------------------------------
+
+TEST(PdaHomeMore, EveryAppHasAHomeRankOrAToolPriority) {
+  // More appears only for ranked apps, so an unranked app would be unreachable.
+  for (const AppId id :
+       {AppId::Dogear, AppId::Goto, AppId::OnPoint, AppId::Calculator, AppId::Calendar, AppId::Clock}) {
+    int found = 0;
+    for (const AppId ranked : pda_home::HOME_RANK) found += ranked == id;
+    for (const AppId tool : pda_home::TOOL_PRIORITY) found += tool == id;
+    EXPECT_EQ(found, 1) << static_cast<int>(id);
+  }
+}
+
+TEST(PdaHomeMore, TheProListsCalendarAndClockInMore) {
+  const Layout layout = layoutFor(PRO_GPD, Service::None);
+  std::vector<AppId> more;
+  for (const AppId id : PRO_GPD.apps) {
+    if (!pda_home::onHome(layout, id)) more.push_back(id);
+  }
+  EXPECT_EQ(more, (std::vector<AppId>{AppId::Calendar, AppId::Clock}));
+}
+
+TEST(PdaHomeMore, ServiceRuleMatchesTheClassicHome) {
+  EXPECT_EQ(pda_home::serviceFor(false, false), Service::None);
+  EXPECT_EQ(pda_home::serviceFor(false, true), Service::Opds);
+  EXPECT_EQ(pda_home::serviceFor(true, false), Service::Plugins);
+  EXPECT_EQ(pda_home::serviceFor(true, true), Service::Plugins);
+}
+
+// ---- Reading-card title: line breaking -------------------------------------
+
+// 10 px per character (UTF-8 continuation bytes are free).
+int fakeWidth(const char* text) {
+  int width = 0;
+  for (; *text; ++text) width += pda_text::isContinuation(*text) ? 0 : 10;
+  return width;
+}
+
+std::vector<std::string> wrap(const char* text, const int maxWidth, const int maxLines) {
+  pda_text::Fitted lines[3];
+  const int count = pda_text::wrapLinesBy(fakeWidth, text, maxWidth, lines, maxLines);
+  std::vector<std::string> out;
+  for (int i = 0; i < count; ++i) out.emplace_back(lines[i].text);
+  return out;
+}
+
+using Lines = std::vector<std::string>;
+
+TEST(PdaTitleWrap, FitsOnOneLineUnchanged) { EXPECT_EQ(wrap("Dune", 100, 3), Lines{"Dune"}); }
+
+TEST(PdaTitleWrap, BreaksAfterAHyphenRatherThanBeforeTheWord) {
+  // "The Three-Body Problem" at 13 characters a line.
+  EXPECT_EQ(wrap("The Three-Body Problem", 130, 3), (Lines{"The Three-", "Body Problem"}));
+}
+
+TEST(PdaTitleWrap, BreaksBeforeSpacesAndUsesAThirdLineWhenAllowed) {
+  EXPECT_EQ(wrap("One Hundred Years of Solitude", 110, 3), (Lines{"One Hundred", "Years of", "Solitude"}));
+  EXPECT_EQ(wrap("One Hundred Years of Solitude", 110, 2), (Lines{"One Hundred", "Years of S\xE2\x80\xA6"}));
+}
+
+TEST(PdaTitleWrap, BreaksAfterDashesAndSlashes) {
+  EXPECT_EQ(wrap("Either\xE2\x80\x94Or Again", 80, 3), (Lines{"Either\xE2\x80\x94", "Or Again"}));
+  EXPECT_EQ(wrap("Live/Work Spaces", 60, 3), (Lines{"Live/", "Work", "Spaces"}));
+}
+
+TEST(PdaTitleWrap, ALongWordIsCutInsideIt) {
+  EXPECT_EQ(wrap("Extraordinarily", 50, 3), (Lines{"Extra", "ordin", "arily"}));
+  EXPECT_EQ(wrap("Extraordinarily", 50, 2), (Lines{"Extra", "ordi\xE2\x80\xA6"}));
+}
+
+TEST(PdaTitleWrap, ALeadingHyphenOrSpaceIsNotABreak) {
+  EXPECT_EQ(wrap("-ism and more", 60, 3), (Lines{"-ism", "and", "more"}));
+  EXPECT_EQ(wrap("  Dune", 100, 3), Lines{"Dune"});
+}
+
+TEST(PdaTitleWrap, NothingForNoRoom) {
+  EXPECT_TRUE(wrap("Dune", 100, 0).empty());
+  EXPECT_TRUE(wrap("Dune", 5, 3).empty());
+  EXPECT_TRUE(wrap(nullptr, 100, 3).empty());
+  EXPECT_TRUE(wrap("", 100, 3).empty());
+}
+
+TEST(PdaTitleWrap, MultibyteCharactersAreNeverSplit) {
+  // Each \xC3\xA9 is one 10 px character.
+  EXPECT_EQ(wrap("\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9", 20, 2),
+            (Lines{"\xC3\xA9\xC3\xA9", "\xC3\xA9\xE2\x80\xA6"}));
+}
+
 // ---- Icons: the generated header decodes to the approved pixels -----------
 
 std::vector<std::vector<int>> readPbm(const std::string& path) {
@@ -411,7 +510,7 @@ std::vector<std::vector<int>> readPbm(const std::string& path) {
   return px;
 }
 
-TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsInDrawIconLayout) {
+TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsRowMajor) {
   const char* names[] = {"library",  "files", "transfer", "dogear",  "goto",        "onpoint", "calculator",
                          "calendar", "clock", "opds",     "plugins", "preferences", "apps",    "book"};
   static_assert(sizeof(names) / sizeof(names[0]) == static_cast<int>(pda_icons::Icon::Count));
@@ -424,14 +523,14 @@ TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsInDrawIconLayout) {
     ASSERT_EQ(static_cast<int>(reference.size()), size);
     const uint8_t* bitmap = pda_icons::bitmap(icon);
     ASSERT_NE(bitmap, nullptr);  // PDA_ICONS_ALL builds every icon
-    // GfxRenderer::drawIcon plots bitmap (row, col) at screen (size - 1 - row, col).
+    // Row-major (FreeInkUI Mask1): bitmap (row, col) is screen (col, row).
     int mismatches = 0;
     int ink = 0;
     for (int row = 0; row < size; ++row) {
       for (int col = 0; col < size; ++col) {
         const bool bitInk = ((bitmap[row * (size / 8) + (col >> 3)] >> (7 - (col & 7))) & 1) == 0;
-        const int u = size - 1 - row;
-        const int v = col;
+        const int u = col;
+        const int v = row;
         mismatches += bitInk != (reference[v][u] == 1);
         ink += bitInk;
       }

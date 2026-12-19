@@ -8,7 +8,7 @@
 
 /**
  * Launcher for custom firmware apps (GOTO/TOGO, ON POINT),
- * reached from the single Home "Apps" entry. Rows come from the shared app
+ * reached from the single Home "Apps" entry (Modern PDA: "More"). Rows come from the shared app
  * catalog (AppCatalog.cpp), ordered by each app's stable sort key.
  *
  * Every transition is a replace: an app's top-level Back returns here via
@@ -31,6 +31,8 @@ class AppsActivity final : public UiListActivity {
   const char* headerTitle() const override;
 
   const AppId focus;
+  // Modern PDA: Home's More (apps not on Home, with icons).
+  bool more = false;
   int appCount = 0;
   // Row -> index into the app table, in sort-key order.
   uint8_t order[MAX_APPS]{};

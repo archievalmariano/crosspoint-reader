@@ -27,6 +27,11 @@ constexpr int TILE_PAD = 12;
 constexpr int RULE = 2;
 constexpr int RESUME_HEIGHT = 40;
 constexpr int RESUME_TEXT_X = 50;
+constexpr int TITLE_MAX_LINES = 3;
+constexpr int KICKER_STEP = 28;    // "Continue Reading" to the title
+constexpr int AUTHOR_GAP = 2;      // title to author
+constexpr int TEXT_CLEARANCE = 6;  // text to the Resume button or progress strip
+constexpr int STRIP_GAP = 12;      // cover to progress strip
 
 // The editorial serif ships with GOTO and DOGEAR (SuiteSerifFonts); builds
 // without them use the UI font for the card.
@@ -44,7 +49,46 @@ constexpr int TITLE_LINE_TIGHTEN = 2;
 
 using pda_text::fit;
 using pda_text::Fitted;
-using pda_text::wrapTwo;
+using pda_text::wrapLines;
+
+}  // namespace
+
+bool PdaHomeUi::appIcon(const AppId app, pda_icons::Icon& icon) {
+  switch (app) {
+    case AppId::Dogear:
+      icon = pda_icons::Icon::Dogear;
+      return true;
+    case AppId::Goto:
+      icon = pda_icons::Icon::Goto;
+      return true;
+    case AppId::OnPoint:
+      icon = pda_icons::Icon::OnPoint;
+      return true;
+    case AppId::Calculator:
+      icon = pda_icons::Icon::Calculator;
+      return true;
+    case AppId::Calendar:
+      icon = pda_icons::Icon::Calendar;
+      return true;
+    case AppId::Clock:
+      icon = pda_icons::Icon::Clock;
+      return true;
+    case AppId::None:
+      break;
+  }
+  return false;
+}
+
+freeink::ui::BitmapRef PdaHomeUi::listIcon(const AppId app) {
+  pda_icons::Icon icon;
+  if (!appIcon(app, icon)) return {};
+  const uint8_t* bitmap = pda_icons::bitmap(icon);
+  if (!bitmap) return {};
+  const auto size = static_cast<uint16_t>(pda_icons::sizeOf(icon));
+  return freeink::ui::BitmapRef{bitmap, size, size, freeink::ui::BitmapFormat::Mask1, true};
+}
+
+namespace {
 
 pda_icons::Icon iconFor(const pda_home::Cell& cell, const pda_home::Service service) {
   using pda_home::CellKind;
@@ -57,36 +101,23 @@ pda_icons::Icon iconFor(const pda_home::Cell& cell, const pda_home::Service serv
       return pda_icons::Icon::Transfer;
     case CellKind::Settings:
       return pda_icons::Icon::Settings;
-    case CellKind::Apps:
+    case CellKind::More:
       return pda_icons::Icon::Apps;
     case CellKind::Service:
       return service == pda_home::Service::Plugins ? pda_icons::Icon::Plugins : pda_icons::Icon::Opds;
-    case CellKind::App:
-      switch (cell.app) {
-        case AppId::Dogear:
-          return pda_icons::Icon::Dogear;
-        case AppId::Goto:
-          return pda_icons::Icon::Goto;
-        case AppId::OnPoint:
-          return pda_icons::Icon::OnPoint;
-        case AppId::Calculator:
-          return pda_icons::Icon::Calculator;
-        case AppId::Calendar:
-          return pda_icons::Icon::Calendar;
-        case AppId::Clock:
-          return pda_icons::Icon::Clock;
-        case AppId::None:
-          break;
-      }
+    case CellKind::App: {
+      pda_icons::Icon icon;
+      if (PdaHomeUi::appIcon(cell.app, icon)) return icon;
       break;
+    }
     case CellKind::Empty:
       break;
   }
   return pda_icons::Icon::Apps;
 }
 
-// Same layout as GfxRenderer::drawIcon (rotated rows, bit 0 = ink), with a
-// chosen ink colour. An icon not built into this package draws nothing.
+// Row-major, bit 0 = ink (pdaIcons.h), in a chosen ink colour. An icon not
+// built into this package draws nothing.
 void drawPdaIcon(const GfxRenderer& renderer, const pda_icons::Icon icon, const int x, const int y,
                  const bool inkBlack) {
   const uint8_t* bitmap = pda_icons::bitmap(icon);
@@ -96,7 +127,7 @@ void drawPdaIcon(const GfxRenderer& renderer, const pda_icons::Icon icon, const 
   for (int row = 0; row < size; ++row) {
     for (int col = 0; col < size; ++col) {
       const uint8_t byte = bitmap[row * rowBytes + (col >> 3)];
-      if (((byte >> (7 - (col & 7))) & 1) == 0) renderer.drawPixel(x + size - 1 - row, y + col, inkBlack);
+      if (((byte >> (7 - (col & 7))) & 1) == 0) renderer.drawPixel(x + col, y + row, inkBlack);
     }
   }
 }
@@ -139,15 +170,11 @@ int PdaHomeUi::hitTest(const int x, const int y) const {
 }
 
 void PdaHomeUi::drawHeaderBand() const {
-  // Status (clock, battery) comes from the shared header; the tab is ours,
-  // placed from the same live values the header just drew.
+  // Status only (date and time, battery) from the shared header, over the
+  // rule. Home carries no title tab: the screen itself says it is Home.
   const Rect band{0, 0, width, STATUS_HEIGHT};
   GUI.drawHeader(renderer, band, nullptr, nullptr, false);
   renderer.fillRect(0, STATUS_HEIGHT - RULE, width, RULE, true);
-  int tabLeft = 0;
-  int tabRight = 0;
-  ModernPdaTheme::homeTabSpan(renderer, band, tabLeft, tabRight);
-  ModernPdaTheme::drawTitleTab(renderer, tabLeft, tabRight, STATUS_HEIGHT - RULE, tr(STR_HOME_SHORTCUT));
 }
 
 void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
@@ -177,16 +204,28 @@ void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
   renderer.drawText(UI_10_FONT_ID, textX, y,
                     fit(renderer, UI_10_FONT_ID, tr(STR_CONTINUE_READING), textWidth, EpdFontFamily::BOLD, buffer),
                     true, EpdFontFamily::BOLD);
-  y += 28;
-  Fitted lines[2];
-  const int count = wrapTwo(renderer, TITLE_FONT, state.title, textWidth, EpdFontFamily::BOLD, lines);
-  const int titleStep = renderer.getLineHeight(TITLE_FONT) - TITLE_LINE_TIGHTEN;
+  y += KICKER_STEP;
+  // The title takes as many lines (up to three) as fit above the author and
+  // the Resume button, or above the progress strip on button boards.
+  const bool hasAuthor = state.author && *state.author;
+  const int titleLine = renderer.getLineHeight(TITLE_FONT);
+  const int titleStep = titleLine - TITLE_LINE_TIGHTEN;
+  const int authorBox = hasAuthor ? AUTHOR_GAP + renderer.getLineHeight(AUTHOR_FONT) : 0;
+  const int textBottom =
+      (state.touch ? cover.y + cover.height - RESUME_HEIGHT : cover.y + cover.height + STRIP_GAP) - TEXT_CLEARANCE;
+  int maxLines = TITLE_MAX_LINES;
+  while (maxLines > 1 &&
+         y + (hasAuthor ? maxLines * titleStep + authorBox : (maxLines - 1) * titleStep + titleLine) > textBottom) {
+    --maxLines;
+  }
+  Fitted lines[TITLE_MAX_LINES];
+  const int count = wrapLines(renderer, TITLE_FONT, state.title, textWidth, EpdFontFamily::BOLD, lines, maxLines);
   for (int i = 0; i < count; ++i) {
     renderer.drawText(TITLE_FONT, textX, y, lines[i].text, true, EpdFontFamily::BOLD);
     y += titleStep;
   }
-  if (state.author && *state.author) {
-    renderer.drawText(AUTHOR_FONT, textX, y + 2,
+  if (hasAuthor) {
+    renderer.drawText(AUTHOR_FONT, textX, y + AUTHOR_GAP,
                       fit(renderer, AUTHOR_FONT, state.author, textWidth, AUTHOR_STYLE, buffer), true, AUTHOR_STYLE);
   }
 
@@ -207,7 +246,7 @@ void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
   if (state.progress >= 0) {
     // Progress strip: bar and percentage across the card.
     const int percentValue = std::clamp<int>(state.progress, 0, 100);
-    const int stripY = cover.y + cover.height + 12;
+    const int stripY = cover.y + cover.height + STRIP_GAP;
     const int x0 = cover.x;
     const int x1 = width - SIDE - 12;
     char percent[8];

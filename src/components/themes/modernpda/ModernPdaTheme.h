@@ -39,7 +39,4 @@ class ModernPdaTheme : public BaseTheme {
   // Draws the title tab between `left` and `right`, its bottom edge on
   // `ruleY`. A title too wide for that span is cut with an ellipsis.
   static void drawTitleTab(const GfxRenderer& renderer, int left, int right, int ruleY, const char* title);
-  // Span the Home tab may use inside a one-row status band: after the shared
-  // header's clock (when shown) and before its battery.
-  static void homeTabSpan(const GfxRenderer& renderer, Rect band, int& left, int& right);
 };

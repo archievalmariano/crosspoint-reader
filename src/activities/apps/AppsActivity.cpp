@@ -3,8 +3,12 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "OpdsServerStore.h"
 #include "activities/apps/AppCatalog.h"
+#include "activities/home/HomeSlots.h"
+#include "components/PdaHomeUi.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -15,17 +19,31 @@ AppsActivity::AppsActivity(GfxRenderer& renderer, MappedInputManager& mappedInpu
 void AppsActivity::onEnter() {
   UiListActivity::onEnter();
 
+  // Under Modern PDA this is Home's More: it lists only the apps not on Home
+  // (the same layout Home builds), each with its Home icon. If that leaves
+  // nothing (only reachable by an app's Back), it lists every app.
+  more = UITheme::hasPdaHome();
+  pda_home::Layout home;
+  if (more) {
+    home = pda_home::makeLayout(app_catalog::isAvailable,
+                                pda_home::serviceFor(SETTINGS.pluginsEnabled != 0, OPDS_STORE.hasServers()));
+  }
+
   // Rows cover only the apps this board can run; `tableIndex` maps back to the catalog.
   int tableCount = 0;
   const app_catalog::AppDescriptor* const APP_TABLE = app_catalog::all(tableCount);
   app_registry::AppKey keys[MAX_APPS];
   uint8_t tableIndex[MAX_APPS];
   appCount = 0;
-  for (int i = 0; i < tableCount && appCount < MAX_APPS; ++i) {
-    if (APP_TABLE[i].available && !APP_TABLE[i].available()) continue;
-    keys[appCount] = APP_TABLE[i].key;
-    tableIndex[appCount] = static_cast<uint8_t>(i);
-    ++appCount;
+  for (int pass = more ? 0 : 1; pass < 2 && appCount == 0; ++pass) {
+    const bool skipHome = pass == 0;
+    for (int i = 0; i < tableCount && appCount < MAX_APPS; ++i) {
+      if (APP_TABLE[i].available && !APP_TABLE[i].available()) continue;
+      if (skipHome && pda_home::onHome(home, APP_TABLE[i].key.id)) continue;
+      keys[appCount] = APP_TABLE[i].key;
+      tableIndex[appCount] = static_cast<uint8_t>(i);
+      ++appCount;
+    }
   }
   uint8_t sorted[MAX_APPS];
   app_registry::sortedOrder(keys, appCount, sorted);
@@ -35,6 +53,7 @@ void AppsActivity::onEnter() {
     fui::ListItem item;
     item.label = APP_TABLE[order[row]].label();
     item.actionValue = static_cast<int16_t>(row);
+    if (more) item.icon = PdaHomeUi::listIcon(keys[sorted[row]].id);
     // Only the Tools set gets a heading; the standalone apps sit under the
     // screen's own "Apps" title.
     const auto group = keys[sorted[row]].group;
@@ -48,7 +67,7 @@ void AppsActivity::onEnter() {
   nav.selected = app_registry::rowForApp(keys, sorted, appCount, focus);
 }
 
-const char* AppsActivity::headerTitle() const { return tr(STR_APPS); }
+const char* AppsActivity::headerTitle() const { return more ? tr(STR_MORE) : tr(STR_APPS); }
 
 void AppsActivity::activateIndex(const int index) {
   if (index < 0 || index >= appCount) return;
@@ -80,6 +99,7 @@ void AppsActivity::buildScreen(UiScreen& screen) {
   props.count = static_cast<uint16_t>(appCount);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
+  if (more) props.iconSize = PdaHomeUi::LIST_ICON_SIZE;
   syncListViewport(screen, props);
   screen.list(props);
 }

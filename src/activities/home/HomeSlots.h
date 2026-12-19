@@ -9,8 +9,9 @@
 //              future apps append, never alphabetical), at most four
 //   spare 3-6  Tools by priority (Calculator, Calendar, Clock); the optional
 //              service slot (OPDS, or Plugins) takes the last spare cell
-//   cells 7-8  Settings, Apps (always)
-// Anything not on Home stays in the unchanged Apps launcher.
+//   cell 7     Settings (always)
+//   cell 8     More: the launcher, listing only the apps not on Home; left
+//              empty when every available app is on Home (refined 19 Dec 2026)
 
 #include <cstdint>
 
@@ -28,11 +29,19 @@ constexpr int FLEX_CELLS = 4;
 constexpr AppId HOME_RANK[] = {AppId::Dogear, AppId::Goto, AppId::OnPoint};
 // Tools priority for spare cells.
 constexpr AppId TOOL_PRIORITY[] = {AppId::Calculator, AppId::Calendar, AppId::Clock};
+// Standalone apps never fill every spare cell, so a configured service always
+// has a cell on Home (More lists apps only).
+static_assert(sizeof(HOME_RANK) / sizeof(HOME_RANK[0]) < FLEX_CELLS, "the service needs a spare cell");
 
-enum class CellKind : uint8_t { Empty, Library, Files, Transfer, App, Service, Settings, Apps };
+enum class CellKind : uint8_t { Empty, Library, Files, Transfer, App, Service, Settings, More };
 // The optional service slot: Plugins while the plugin system is enabled,
 // otherwise OPDS when a server is configured (same rule as the classic Home).
 enum class Service : uint8_t { None, Opds, Plugins };
+
+inline Service serviceFor(const bool pluginsEnabled, const bool hasOpdsServers) {
+  if (pluginsEnabled) return Service::Plugins;
+  return hasOpdsServers ? Service::Opds : Service::None;
+}
 
 struct Cell {
   CellKind kind = CellKind::Empty;
@@ -43,6 +52,16 @@ struct Layout {
   Cell cells[CELLS];
 };
 
+inline int cellForApp(const Layout& layout, const AppId id) {
+  if (id == AppId::None) return -1;
+  for (int i = 0; i < CELLS; ++i) {
+    if (layout.cells[i].kind == CellKind::App && layout.cells[i].app == id) return i;
+  }
+  return -1;
+}
+
+inline bool onHome(const Layout& layout, const AppId id) { return cellForApp(layout, id) >= 0; }
+
 // `available(id)` says whether the app is built in and runnable on this board.
 template <typename IsAvailable>
 inline Layout makeLayout(IsAvailable available, const Service service) {
@@ -51,7 +70,6 @@ inline Layout makeLayout(IsAvailable available, const Service service) {
   layout.cells[1].kind = CellKind::Files;
   layout.cells[2].kind = CellKind::Transfer;
   layout.cells[7].kind = CellKind::Settings;
-  layout.cells[8].kind = CellKind::Apps;
 
   int next = FLEX_FIRST;
   const int end = FLEX_FIRST + FLEX_CELLS;
@@ -74,15 +92,12 @@ inline Layout makeLayout(IsAvailable available, const Service service) {
     layout.cells[next].kind = CellKind::Service;
     ++next;
   }
+  // More only when it has something to list.
+  bool left = false;
+  for (const AppId id : HOME_RANK) left = left || (available(id) && !onHome(layout, id));
+  for (const AppId id : TOOL_PRIORITY) left = left || (available(id) && !onHome(layout, id));
+  if (left) layout.cells[8].kind = CellKind::More;
   return layout;
-}
-
-inline int cellForApp(const Layout& layout, const AppId id) {
-  if (id == AppId::None) return -1;
-  for (int i = 0; i < CELLS; ++i) {
-    if (layout.cells[i].kind == CellKind::App && layout.cells[i].app == id) return i;
-  }
-  return -1;
 }
 
 inline int cellForKind(const Layout& layout, const CellKind kind) {

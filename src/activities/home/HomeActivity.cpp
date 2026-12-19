@@ -666,10 +666,7 @@ void HomeActivity::enterPdaHome() {
   pdaHome = true;
   hasOpdsServers = OPDS_STORE.hasServers();
   hasPlugins = SETTINGS.pluginsEnabled != 0;
-  const HomeMenuItem slot = slotItem();
-  pda.service = slot == HomeMenuItem::PLUGINS        ? pda_home::Service::Plugins
-                : slot == HomeMenuItem::OPDS_BROWSER ? pda_home::Service::Opds
-                                                     : pda_home::Service::None;
+  pda.service = pda_home::serviceFor(hasPlugins, hasOpdsServers);
   pda.layout = pda_home::makeLayout(app_catalog::isAvailable, pda.service);
   pda.touch = mappedInput.hasTouch();
   pda.hints = !BaseTheme::buttonHintsHidden();
@@ -691,8 +688,8 @@ void HomeActivity::enterPdaHome() {
       case pda_home::CellKind::Settings:
         label = tr(STR_SETTINGS_TITLE);
         break;
-      case pda_home::CellKind::Apps:
-        label = tr(STR_APPS);
+      case pda_home::CellKind::More:
+        label = tr(STR_MORE);
         break;
       case pda_home::CellKind::Service:
         label = pda.service == pda_home::Service::Plugins ? tr(STR_PLUGINS)
@@ -738,7 +735,7 @@ void HomeActivity::enterPdaHome() {
         cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Settings);
         break;
       case HomeMenuItem::APPS:
-        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::Apps);
+        cell = pda_home::cellForKind(pda.layout, pda_home::CellKind::More);
         break;
       case HomeMenuItem::OPDS_BROWSER:
         // Only the service actually in the cell.
@@ -818,7 +815,7 @@ void HomeActivity::activatePdaFocus() {
     case pda_home::CellKind::Settings:
       onSettingsOpen();
       break;
-    case pda_home::CellKind::Apps:
+    case pda_home::CellKind::More:
       onAppsOpen();
       break;
     case pda_home::CellKind::Service:

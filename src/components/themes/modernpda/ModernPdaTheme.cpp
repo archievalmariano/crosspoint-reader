@@ -1,6 +1,5 @@
 #include "ModernPdaTheme.h"
 
-#include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
 
@@ -19,7 +18,6 @@ constexpr int TAB_TEXT_PADDING = 17;
 constexpr int TAB_RADIUS = 10;
 constexpr int TAB_BACK_GAP = 8;
 constexpr int STATUS_GAP = 12;
-constexpr int BATTERY_GLYPH_WIDTH = 16;  // BaseTheme::applyHeaderStatus
 }  // namespace
 
 void ModernPdaTheme::drawTitleTab(const GfxRenderer& renderer, const int left, const int right, const int ruleY,
@@ -37,27 +35,6 @@ void ModernPdaTheme::drawTitleTab(const GfxRenderer& renderer, const int left, c
   renderer.fillRoundedRect(left, y, width, TAB_HEIGHT, TAB_RADIUS, false, true, false, false, Color::Black);
   const int textY = y + (TAB_HEIGHT - renderer.getLineHeight(UI_12_FONT_ID)) / 2;
   renderer.drawText(UI_12_FONT_ID, left + TAB_TEXT_PADDING, textY, text, false, EpdFontFamily::BOLD);
-}
-
-void ModernPdaTheme::homeTabSpan(const GfxRenderer& renderer, const Rect band, int& left, int& right) {
-  // Same props and band fitting the shared header uses, so the measured clock
-  // and battery match what it draws.
-  freeink::ui::HeaderProps props;
-  applyHeaderStatus(renderer, props);
-  const auto fitted = headerBand(renderer,
-                                 freeink::ui::Rect{static_cast<int16_t>(band.x), static_cast<int16_t>(band.y),
-                                                   static_cast<int16_t>(band.width), static_cast<int16_t>(band.height)},
-                                 props);
-  const int inset = props.status.edgeInset;
-  left = band.x;
-  if (props.status.clockText) {
-    left = fitted.x + inset + renderer.getTextWidth(SMALL_FONT_ID, props.status.clockText) + STATUS_GAP;
-  }
-  int battery = BATTERY_GLYPH_WIDTH;
-  if (props.status.battery.label) {
-    battery += batteryPercentSpacing + renderer.getTextWidth(SMALL_FONT_ID, props.status.battery.label);
-  }
-  right = fitted.x + fitted.width - inset - battery - STATUS_GAP;
 }
 
 void ModernPdaTheme::drawHeader(const GfxRenderer& renderer, const Rect rect, const char* title, const char* subtitle,

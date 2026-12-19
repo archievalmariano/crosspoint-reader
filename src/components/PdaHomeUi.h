@@ -1,5 +1,7 @@
 #pragma once
 
+#include <FreeInkUICore.h>
+
 #include <cstdint>
 #include <functional>
 
@@ -7,6 +9,9 @@
 #include "components/themes/BaseTheme.h"
 
 class GfxRenderer;
+namespace pda_icons {
+enum class Icon : uint8_t;
+}
 
 // Fork: Modern PDA Home state, held in HomeActivity (under 100 bytes, no
 // allocation of its own). Strings point at storage that outlives the visit:
@@ -48,6 +53,13 @@ class PdaHomeUi {
   Rect coverRect() const { return cover; }
   // Touch: CARD (anywhere on the card), a cell index, or NONE.
   int hitTest(int x, int y) const;
+
+  // The icon art for an app (false for none).
+  static bool appIcon(AppId app, pda_icons::Icon& icon);
+  // An app's grid icon for a FreeInkUI list row (empty when not built in).
+  // Drawn at LIST_ICON_SIZE it samples back to the approved 32 px art.
+  static freeink::ui::BitmapRef listIcon(AppId app);
+  static constexpr int LIST_ICON_SIZE = 32;
 
   static constexpr int STATUS_HEIGHT = 36;
   static constexpr int ICON_SIZE = 64;
