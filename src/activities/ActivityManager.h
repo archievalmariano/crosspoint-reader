@@ -135,6 +135,9 @@ class ActivityManager {
   void popActivity();
 
   bool preventAutoSleep() const;
+  // Fork: the render task's smallest free stack since boot, in bytes (its
+  // FreeRTOS high-water mark); 0 before begin(). Logged with the memory stats.
+  uint32_t renderStackMinFreeBytes() const;
   bool requiresExclusiveStorageLoop() const;
   bool isReaderActivity() const;
   // Bluetooth page turner (lib/BlePageTurner): the book in front, whether it has painted a page, and

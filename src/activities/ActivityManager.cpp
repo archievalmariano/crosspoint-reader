@@ -86,6 +86,11 @@ void ActivityManager::begin() {
   assert(renderTaskHandle != nullptr && "Failed to create render task");
 }
 
+uint32_t ActivityManager::renderStackMinFreeBytes() const {
+  if (renderTaskHandle == nullptr) return 0;
+  return static_cast<uint32_t>(uxTaskGetStackHighWaterMark(renderTaskHandle) * sizeof(StackType_t));
+}
+
 void ActivityManager::renderTaskTrampoline(void* param) {
   auto* self = static_cast<ActivityManager*>(param);
   self->renderTaskLoop();

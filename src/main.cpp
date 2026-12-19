@@ -1113,6 +1113,7 @@ void loop() {
     LOG_INF("MEM", "PSRAM: Free: %zu bytes, Total: %zu bytes, Min Free: %zu bytes, MaxAlloc: %zu bytes",
             psram.freeBytes, psram.totalBytes, psram.minFreeBytes, psram.largestBlockBytes);
 #endif
+    LOG_INF("MEM", "Render stack: min free %u bytes", static_cast<unsigned>(activityManager.renderStackMinFreeBytes()));
     lastMemPrint = millis();
   }
 
