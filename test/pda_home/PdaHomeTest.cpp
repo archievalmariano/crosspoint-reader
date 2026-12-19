@@ -9,6 +9,7 @@
 #include "UiThemeChoice.h"
 #include "activities/home/HomeSlots.h"
 #include "components/icons/pdaIcons.h"
+#include "components/themes/modernpda/PdaCardLayout.h"
 #include "components/themes/modernpda/PdaTextCore.h"
 #include "util/PowerButtonClickInput.h"
 
@@ -591,6 +592,59 @@ std::vector<std::vector<int>> readPbm(const std::string& path) {
   }
   EXPECT_EQ(magic, "P1");
   return px;
+}
+
+// Reading card line budget (Composition C: no kicker). Line heights are the
+// fonts' advanceY: Noto Serif 18 = 51 (step 43), Noto Serif 12 = 34; the UI
+// fallback is Ubuntu 12 = 30 (step 28) and Ubuntu 10 = 25.
+constexpr int SERIF_TITLE = 51, SERIF_STEP = 43, SERIF_AUTHOR = pda_card::AUTHOR_GAP + 34;
+constexpr int UI_TITLE = 30, UI_STEP = 28, UI_AUTHOR = pda_card::AUTHOR_GAP + 25;
+
+int lines(const bool touch, const int title, const int step, const int author) {
+  return pda_card::titleLines(pda_card::titleTop(), pda_card::textBottom(touch), title, step, author);
+}
+
+TEST(PdaCardLayout, CoverAndCardGeometryAreUnchanged) {
+  EXPECT_EQ(pda_card::cardTop(), 46);
+  EXPECT_EQ(pda_card::coverTop(), 58);
+  EXPECT_EQ(pda_card::coverHeight(true), 216);
+  EXPECT_EQ(pda_card::coverHeight(false), 186);
+  EXPECT_EQ(pda_card::textBottom(true), 228);   // above the Resume button
+  EXPECT_EQ(pda_card::textBottom(false), 250);  // above the progress strip
+}
+
+TEST(PdaCardLayout, TheTitleStartsLevelWithTheCover) { EXPECT_EQ(pda_card::titleTop(), pda_card::coverTop() - 2); }
+
+TEST(PdaCardLayout, ThreeSerifLinesAndTheAuthorFitAboveResume) {
+  EXPECT_EQ(lines(true, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 3);
+  EXPECT_LE(pda_card::titleTop() + 3 * SERIF_STEP + SERIF_AUTHOR, pda_card::textBottom(true));
+}
+
+TEST(PdaCardLayout, ThreeLinesOnEveryBoardFontAndAuthorCase) {
+  for (const bool touch : {true, false}) {
+    EXPECT_EQ(lines(touch, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 3) << touch;
+    EXPECT_EQ(lines(touch, SERIF_TITLE, SERIF_STEP, 0), 3) << touch;
+    EXPECT_EQ(lines(touch, UI_TITLE, UI_STEP, UI_AUTHOR), 3) << touch;
+    EXPECT_EQ(lines(touch, UI_TITLE, UI_STEP, 0), 3) << touch;
+  }
+}
+
+TEST(PdaCardLayout, TheOldKickerLeftOnlyTwoLinesOnTouch) {
+  // bc505250 started the title 28 px lower, under "Continue Reading".
+  EXPECT_EQ(pda_card::titleLines(pda_card::titleTop() + 28, pda_card::textBottom(true), SERIF_TITLE, SERIF_STEP,
+                                 SERIF_AUTHOR),
+            2);
+}
+
+TEST(PdaCardLayout, TheBudgetShrinksToFitAndNeverBelowOneLine) {
+  // Exactly enough for two lines and the author, one pixel short of three.
+  const int top = 0;
+  EXPECT_EQ(pda_card::titleLines(top, 2 * SERIF_STEP + SERIF_AUTHOR, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 2);
+  EXPECT_EQ(pda_card::titleLines(top, 3 * SERIF_STEP + SERIF_AUTHOR - 1, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 2);
+  EXPECT_EQ(pda_card::titleLines(top, 3 * SERIF_STEP + SERIF_AUTHOR, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 3);
+  // Without an author the last line needs its full height.
+  EXPECT_EQ(pda_card::titleLines(top, 2 * SERIF_STEP + SERIF_TITLE - 1, SERIF_TITLE, SERIF_STEP, 0), 2);
+  EXPECT_EQ(pda_card::titleLines(top, 0, SERIF_TITLE, SERIF_STEP, SERIF_AUTHOR), 1);
 }
 
 TEST(PdaHomeIcons, HeaderDecodesToTheReferencePixelsRowMajor) {

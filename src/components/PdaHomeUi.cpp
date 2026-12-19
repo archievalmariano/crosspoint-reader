@@ -11,27 +11,22 @@
 #include "components/UITheme.h"
 #include "components/icons/pdaIcons.h"
 #include "components/themes/modernpda/ModernPdaTheme.h"
+#include "components/themes/modernpda/PdaCardLayout.h"
 #include "components/themes/modernpda/PdaText.h"
 #include "fontIds.h"
 
 namespace {
 
 constexpr int SIDE = 20;
-constexpr int CARD_TOP_GAP = 10;
-constexpr int CARD_HEIGHT_BUTTONS = 250;
-constexpr int CARD_HEIGHT_TOUCH = 280;
-constexpr int CARD_STRIP = 36;
 constexpr int GRID_GAP = 10;
 constexpr int ICON_LABEL_GAP = 12;
 constexpr int TILE_PAD = 12;
 constexpr int RULE = 2;
-constexpr int RESUME_HEIGHT = 40;
 constexpr int RESUME_TEXT_X = 50;
-constexpr int TITLE_MAX_LINES = 3;
-constexpr int KICKER_STEP = 28;    // "Continue Reading" to the title
-constexpr int AUTHOR_GAP = 2;      // title to author
-constexpr int TEXT_CLEARANCE = 6;  // text to the Resume button or progress strip
-constexpr int STRIP_GAP = 12;      // cover to progress strip
+using pda_card::AUTHOR_GAP;
+using pda_card::RESUME_HEIGHT;
+using pda_card::STRIP_GAP;
+using pda_card::TITLE_MAX_LINES;
 
 // The editorial serif ships with GOTO and DOGEAR (SuiteSerifFonts); builds
 // without them use the UI font for the card.
@@ -137,11 +132,12 @@ void drawPdaIcon(const GfxRenderer& renderer, const pda_icons::Icon icon, const 
 PdaHomeUi::PdaHomeUi(GfxRenderer& renderer, const PdaHomeState& state) : renderer(renderer), state(state) {
   width = renderer.getScreenWidth();
   height = renderer.getScreenHeight();
-  const int cardTop = STATUS_HEIGHT + CARD_TOP_GAP;
-  const int cardHeight = state.touch ? CARD_HEIGHT_TOUCH : CARD_HEIGHT_BUTTONS;
+  static_assert(pda_card::STATUS_HEIGHT == STATUS_HEIGHT, "card layout must use Home's status band");
+  const int cardTop = pda_card::cardTop();
+  const int cardHeight = pda_card::cardHeight(state.touch);
   cardRect = Rect{12, cardTop, width - 24, cardHeight};
-  const int coverHeight = cardHeight - 28 - CARD_STRIP;
-  cover = Rect{SIDE + 8, cardTop + 12, coverHeight * 2 / 3, coverHeight};
+  const int coverHeight = pda_card::coverHeight(state.touch);
+  cover = Rect{SIDE + 8, pda_card::coverTop(), coverHeight * 2 / 3, coverHeight};
   const int gridTop = cardTop + cardHeight + GRID_GAP;
   const int bottom = state.hints ? height - HINTS_HEIGHT : height;
   const int left = SIDE - 6;
@@ -200,24 +196,15 @@ void PdaHomeUi::drawCard(const std::function<void(Rect)>& drawCover) const {
 
   const int textX = cover.x + cover.width + 20;
   const int textWidth = width - SIDE - 12 - textX;
-  int y = cover.y - 2;
-  renderer.drawText(UI_10_FONT_ID, textX, y,
-                    fit(renderer, UI_10_FONT_ID, tr(STR_CONTINUE_READING), textWidth, EpdFontFamily::BOLD, buffer),
-                    true, EpdFontFamily::BOLD);
-  y += KICKER_STEP;
-  // The title takes as many lines (up to three) as fit above the author and
-  // the Resume button, or above the progress strip on button boards.
+  // No kicker: the title starts level with the cover and takes as many lines
+  // (up to three) as fit above the author and the Resume button, or above the
+  // progress strip on button boards.
+  int y = pda_card::titleTop();
   const bool hasAuthor = state.author && *state.author;
   const int titleLine = renderer.getLineHeight(TITLE_FONT);
   const int titleStep = titleLine - TITLE_LINE_TIGHTEN;
   const int authorBox = hasAuthor ? AUTHOR_GAP + renderer.getLineHeight(AUTHOR_FONT) : 0;
-  const int textBottom =
-      (state.touch ? cover.y + cover.height - RESUME_HEIGHT : cover.y + cover.height + STRIP_GAP) - TEXT_CLEARANCE;
-  int maxLines = TITLE_MAX_LINES;
-  while (maxLines > 1 &&
-         y + (hasAuthor ? maxLines * titleStep + authorBox : (maxLines - 1) * titleStep + titleLine) > textBottom) {
-    --maxLines;
-  }
+  const int maxLines = pda_card::titleLines(y, pda_card::textBottom(state.touch), titleLine, titleStep, authorBox);
   Fitted lines[TITLE_MAX_LINES];
   const int count = wrapLines(renderer, TITLE_FONT, state.title, textWidth, EpdFontFamily::BOLD, lines, maxLines);
   for (int i = 0; i < count; ++i) {
