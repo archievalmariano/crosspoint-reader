@@ -1,6 +1,7 @@
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
+#include <BoardConfig.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -856,7 +857,7 @@ void HomeActivity::loopPdaHome() {
       }
       return;
     }
-    // Vertical swipes move a row, like the side buttons.
+    // Vertical swipes move a row (as the side buttons do, except on the X4 Pro).
     const auto swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
       pda.stepRow(swipe == MappedInputManager::SwipeDir::Up ? +1 : -1);
@@ -886,6 +887,9 @@ void HomeActivity::loopPdaHome() {
   }
 
   // Front Left/Right step through the card and cells; side Up/Down move a row.
+  // The X4 Pro has no front Left/Right, only its two side buttons, so there
+  // they step through the card and every cell instead, in the same order.
+  const bool sideStepsAll = BoardConfig::isX4Pro();
   buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this] {
     pda.stepLinear(-1);
     requestUpdate();
@@ -894,12 +898,20 @@ void HomeActivity::loopPdaHome() {
     pda.stepLinear(+1);
     requestUpdate();
   });
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this] {
-    pda.stepRow(-1);
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this, sideStepsAll] {
+    if (sideStepsAll) {
+      pda.stepLinear(-1);
+    } else {
+      pda.stepRow(-1);
+    }
     requestUpdate();
   });
-  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down}, [this] {
-    pda.stepRow(+1);
+  buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down}, [this, sideStepsAll] {
+    if (sideStepsAll) {
+      pda.stepLinear(+1);
+    } else {
+      pda.stepRow(+1);
+    }
     requestUpdate();
   });
 }
