@@ -1,5 +1,6 @@
 #include "CalculatorActivity.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <I18n.h>
@@ -11,6 +12,7 @@
 #include "activities/utilities/SegmentDigits.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/LinearFocus.h"
 
 namespace {
 using Op = CalculatorEngine::Op;
@@ -125,6 +127,13 @@ void CalculatorActivity::moveFocus(const int dCol, const int dRow) {
   focusRow = landed.row;
 }
 
+// Boards with only a button pair step through the keys in reading order.
+void CalculatorActivity::moveFocusLinear(const int delta) {
+  const Key& landed = KEYS[linear_focus::step(keyAt(focusCol, focusRow), delta, KEY_COUNT)];
+  focusCol = landed.col;
+  focusRow = landed.row;
+}
+
 void CalculatorActivity::press(const Key& key) {
   switch (key.type) {
     case KeyType::Digit:
@@ -198,7 +207,13 @@ void CalculatorActivity::loop() {
   if (mappedInput.wasPressed(Button::Down)) dRow = 1;
   if (dCol != 0 || dRow != 0) {
     RenderLock lock(*this);
-    if (showFocus) moveFocus(dCol, dRow);
+    if (showFocus) {
+      if (BoardConfig::hasHorizontalKeys()) {
+        moveFocus(dCol, dRow);
+      } else {
+        moveFocusLinear(dRow);
+      }
+    }
     showFocus = true;
     requestUpdate();
   }

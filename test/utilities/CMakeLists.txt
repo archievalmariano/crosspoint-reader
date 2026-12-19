@@ -1,5 +1,6 @@
 add_executable(UtilitiesTest
   CalculatorEngineTest.cpp
+  LinearFocusTest.cpp
   CivilCalendarTest.cpp
   MarkedDatesTest.cpp
   ShortDateTest.cpp

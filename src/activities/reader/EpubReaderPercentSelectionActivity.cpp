@@ -1,5 +1,6 @@
 #include "EpubReaderPercentSelectionActivity.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalGPIO.h>
 #include <I18n.h>
@@ -11,6 +12,7 @@
 #include "components/UITheme.h"
 #include "components/UiSliderDialog.h"
 #include "fontIds.h"
+#include "util/LinearFocus.h"
 
 namespace fui = freeink::ui;
 
@@ -103,6 +105,14 @@ void EpubReaderPercentSelectionActivity::moveKeypadFocus(const int row, const in
   requestUpdate();
 }
 
+void EpubReaderPercentSelectionActivity::moveKeypadFocusLinear(const int delta) {
+  {
+    RenderLock lock;
+    keypadFocus = linear_focus::step(keypadFocus, delta, kRows * kColumns);
+  }
+  requestUpdate();
+}
+
 void EpubReaderPercentSelectionActivity::cancel() {
   ActivityResult result;
   result.isCancelled = true;
@@ -134,6 +144,13 @@ void EpubReaderPercentSelectionActivity::loop() {
       } else {
         handleKey(kKeys[keypadFocus]);
       }
+      return;
+    }
+    // With only a button pair, the side buttons step through the keys in
+    // reading order so every key is reachable.
+    if (!BoardConfig::hasHorizontalKeys()) {
+      buttonNavigator.onPressAndContinuous({Button::Up}, [this] { moveKeypadFocusLinear(-1); });
+      buttonNavigator.onPressAndContinuous({Button::Down}, [this] { moveKeypadFocusLinear(1); });
       return;
     }
     buttonNavigator.onPressAndContinuous({Button::ScreenLeft}, [this] { moveKeypadFocus(0, -1); });

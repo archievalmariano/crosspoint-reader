@@ -1,5 +1,6 @@
 #include "CalendarActivity.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
 #include <I18n.h>
@@ -246,8 +247,10 @@ void CalendarActivity::handleMonthInput() {
   }
   if (mappedInput.wasPressed(Button::Left)) moveSelectedDay(-1);
   if (mappedInput.wasPressed(Button::Right)) moveSelectedDay(1);
-  if (mappedInput.wasPressed(Button::Up)) moveSelectedDay(-7);
-  if (mappedInput.wasPressed(Button::Down)) moveSelectedDay(7);
+  // With only a button pair, Up/Down step a day so every day is reachable.
+  const int week = BoardConfig::hasHorizontalKeys() ? 7 : 1;
+  if (mappedInput.wasPressed(Button::Up)) moveSelectedDay(-week);
+  if (mappedInput.wasPressed(Button::Down)) moveSelectedDay(week);
 }
 
 void CalendarActivity::handlePickerInput() {
@@ -279,8 +282,10 @@ void CalendarActivity::handlePickerInput() {
   }
   if (mappedInput.wasPressed(Button::Left)) movePicker(-1);
   if (mappedInput.wasPressed(Button::Right)) movePicker(1);
-  if (mappedInput.wasPressed(Button::Up)) movePicker(-PICKER_COLS);
-  if (mappedInput.wasPressed(Button::Down)) movePicker(PICKER_COLS);
+  // With only a button pair, Up/Down step a month so every month is reachable.
+  const int row = BoardConfig::hasHorizontalKeys() ? PICKER_COLS : 1;
+  if (mappedInput.wasPressed(Button::Up)) movePicker(-row);
+  if (mappedInput.wasPressed(Button::Down)) movePicker(row);
 }
 
 void CalendarActivity::loop() {

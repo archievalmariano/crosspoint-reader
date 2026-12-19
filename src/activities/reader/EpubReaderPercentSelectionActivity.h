@@ -23,6 +23,7 @@ class EpubReaderPercentSelectionActivity final : public Activity, private UiAppH
   void buildKeypad(UiScreen& screen);
   void handleKey(int value, bool fromTouch = false);
   void moveKeypadFocus(int row, int column);
+  void moveKeypadFocusLinear(int delta);
   void cancel();
   void confirm();
 

@@ -43,6 +43,7 @@ class CalculatorActivity final : public Activity {
   int keyAt(uint8_t col, uint8_t row) const;
   int keyAtPoint(int x, int y) const;
   void moveFocus(int dCol, int dRow);
+  void moveFocusLinear(int delta);
   void press(const Key& key);
   void drawDisplay() const;
   void drawKey(const Key& key, bool focused) const;
