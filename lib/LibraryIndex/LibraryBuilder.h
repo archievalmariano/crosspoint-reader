@@ -80,4 +80,19 @@ bool isLibraryIndexDirty();
 // book extension, and no hidden or system folder or file name.
 bool isLibraryBookFile(std::string_view path);
 
+// Whether `path` is a plain .txt file, which the Library never shows.
+bool isPlainTextFile(std::string_view path);
+
+// Writes to `slots` the positions in `books` (anything with a `path`) of the
+// entries that are not plain .txt files, in order, up to `max`; returns how
+// many. Reading history keeps every book; the Library leaves .txt out.
+template <typename Books>
+size_t nonPlainTextEntries(const Books& books, uint8_t* slots, const size_t max) {
+  size_t count = 0;
+  for (size_t i = 0; i < books.size() && count < max; ++i) {
+    if (!isPlainTextFile(books[i].path)) slots[count++] = static_cast<uint8_t>(i);
+  }
+  return count;
+}
+
 }  // namespace library

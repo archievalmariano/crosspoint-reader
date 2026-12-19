@@ -187,6 +187,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // ascending, so unpinned entries map to sort rows with a <=10-step walk.
   uint16_t pinnedAscRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};
   uint16_t overlapRows[RecentBooksStore::MAX_RECENT_BOOKS] = {};
+  uint8_t pinnedStore[RecentBooksStore::MAX_RECENT_BOOKS] = {};  // store position of each pin
   uint8_t pinnedTotal = 0;
   uint8_t overlapCount = 0;
 

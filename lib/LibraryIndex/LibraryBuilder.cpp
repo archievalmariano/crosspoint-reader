@@ -1103,9 +1103,12 @@ bool isLibraryBookFile(const std::string_view path) {
     }
     start = slash + 1;
   }
-  return FsHelpers::checkFileExtension(path, ".epub") || FsHelpers::checkFileExtension(path, ".txt") ||
-         FsHelpers::checkFileExtension(path, ".md") || FsHelpers::hasXtcExtension(path);
+  // Plain .txt files are not shelved; the file browser still opens them.
+  return FsHelpers::checkFileExtension(path, ".epub") || FsHelpers::checkFileExtension(path, ".md") ||
+         FsHelpers::hasXtcExtension(path);
 }
+
+bool isPlainTextFile(const std::string_view path) { return FsHelpers::checkFileExtension(path, ".txt"); }
 
 bool markLibraryIndexDirty() {
   if (Storage.exists(DIRTY_PATH)) return true;
@@ -1248,8 +1251,9 @@ bool buildLibraryIndex(const char* rootPath, BuildStats& stats, const bool readM
   stats.unchanged = st.reused;
   stats.enriched = st.enriched;
 
-  if (previous.isOpen() && st.books == priorCount && st.reused == priorCount && stats.metadataReused == priorCount &&
-      st.unreadableSkipped == 0) {
+  // A stale fold version is never "unchanged", even with no rows to reuse.
+  if (previous.isOpen() && previous.header().foldVersion == CLIX_FOLD_VERSION && st.books == priorCount &&
+      st.reused == priorCount && stats.metadataReused == priorCount && st.unreadableSkipped == 0) {
     previous.close();
     Storage.remove(STAGE_PATH);
     Storage.remove(folderStagePath.c_str());

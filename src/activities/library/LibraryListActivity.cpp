@@ -169,19 +169,23 @@ bool LibraryListActivity::openedOnly() const {
 // Store book behind a pinned entry; the ascending toggle reads the store backwards.
 const RecentBook* LibraryListActivity::storeBook(const int entry) const {
   const auto& books = RECENT_BOOKS.getBooks();
-  const int count = std::min(static_cast<int>(books.size()), static_cast<int>(pinnedTotal));
+  const int count = pinnedTotal;
   if (entry < 0 || entry >= count) return nullptr;
-  return &books[static_cast<size_t>(isDescending(sortOrder) ? entry : count - 1 - entry)];
+  const size_t slot = pinnedStore[isDescending(sortOrder) ? entry : count - 1 - entry];
+  return slot < books.size() ? &books[slot] : nullptr;
 }
 
 void LibraryListActivity::resolvePinned() {
+  // A .txt opened from the file browser stays in reading history but is not
+  // pinned here; every other recent book is, as before.
   const auto& books = RECENT_BOOKS.getBooks();
-  pinnedTotal = static_cast<uint8_t>(std::min<size_t>(books.size(), RecentBooksStore::MAX_RECENT_BOOKS));
+  pinnedTotal =
+      static_cast<uint8_t>(library::nonPlainTextEntries(books, pinnedStore, RecentBooksStore::MAX_RECENT_BOOKS));
   for (int i = 0; i < pinnedTotal; i++) pinnedAscRows[i] = 0xFFFF;
   if (pinnedTotal > 0 && index.isOpen()) {
     library::BookIdentity identities[RecentBooksStore::MAX_RECENT_BOOKS];
     for (int i = 0; i < pinnedTotal; i++) {
-      const std::string& path = books[static_cast<size_t>(i)].path;
+      const std::string& path = books[pinnedStore[i]].path;
       identities[i].pathHash = library::clixPathHash(path.data(), path.size());
       // Size is only a lookup prefilter; 0 (stat failed, e.g. the index handle
       // is the card's one open reader) falls back to hash-only matching.
