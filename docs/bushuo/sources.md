@@ -1,6 +1,6 @@
 # M2 source and font ledger
 
-The row-level ledger in `tools/bushuo/candidate/attribution.jsonl` records 84 entries, including each selected CC-CEDICT line, each Tatoeba sentence and translation, each example's dictionary reading alignment, and the font source. Except for the edits listed under revision 0.2.1, the pack retains the source sentence and translation text. It uses selected CC-CEDICT sense excerpts and structured citation-reading annotations. The prototype rights and attribution are tracked by component.
+The row-level ledger in `tools/bushuo/candidate/attribution.jsonl` records 84 entries, including each selected CC-CEDICT line, each Tatoeba sentence and translation, each example's dictionary reading alignment, and the font source. Except for the edits listed under revision 0.2.2, the pack retains the source sentence and translation text. It uses selected CC-CEDICT sense excerpts and structured citation-reading annotations. The prototype rights and attribution are tracked by component.
 
 | Source | Pinned evidence | Terms and use |
 |---|---|---|
@@ -9,19 +9,19 @@ The row-level ledger in `tools/bushuo/candidate/attribution.jsonl` records 84 en
 | [Noto Sans CJK SC 2.004](https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004) | Official SC release ZIP contains `NotoSansCJKsc-Regular.otf`, SHA-256 `2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`, and `LICENSE`, SHA-256 `6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2`. Both were independently matched to the inputs used. | SIL OFL 1.1. Copyright 2014–2021 Adobe. The converted subsets are named **Bushuo SC Card** and **Bushuo SC Body**. The bundled notice includes the release OFL and source copyright. |
 | [Pinyin orthography](https://www.moe.gov.cn/ewebeditor/uploadfile/2015/01/13/20150113091717604.pdf) | GB/T 16159–2012 §6.1.5.4. | The standard calls for a hyphen after ordinal 第. The 0.1.1 example with Tatoeba Mandarin ID 10696066 and English ID 276007 thus uses `Dì-èr` in place of the earlier `Dì’èr`. Only that separator/display spelling and the revision markers changed. The original source sentence, English translation, and attribution and identity records are retained. This is an orthography check only. |
 
-The two Creative Commons notices are retained and the full legal codes are now included for offline access. CC BY-SA 4.0 uses the exact publisher [plain-text code](https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt) after the original attribution notice. CC BY 2.0 France uses the publisher's full French [legal-code section](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr), copied byte-for-byte inside a standalone HTML document with the original attribution notice. The website shell and scripts are excluded. The OFL notice and full text are unchanged. Creative Commons makes its legal code and accompanying notices available under CC0. [Creative Commons policy](https://creativecommons.org/policies/).
+The two Creative Commons notices describe this pack's edits, and the full legal codes are now included for offline access. CC BY-SA 4.0 uses the exact publisher [plain-text code](https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt) after the attribution notice. CC BY 2.0 France uses the publisher's full French [legal-code section](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr), copied byte-for-byte inside a standalone HTML document with the attribution notice. The website shell and scripts are excluded. The OFL notice and full text are unchanged. Creative Commons makes its legal code and accompanying notices available under CC0. [Creative Commons policy](https://creativecommons.org/policies/).
 
 | Code | Retrieved SHA-256 | Pack bytes |
 |---|---|---:|
-| CC BY-SA 4.0 publisher text | `28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5` | 20,565 |
-| CC BY 2.0 FR publisher HTML page | `af7aa6ed04132bce6a42a5636627e48daa8dce274c401463e99358d49413d60b` | 25,814 |
+| CC BY-SA 4.0 publisher text | `28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5` | 20,603 |
+| CC BY 2.0 FR publisher HTML page | `af7aa6ed04132bce6a42a5636627e48daa8dce274c401463e99358d49413d60b` | 25,859 |
 | OFL 1.1 Noto release text | `6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2` | 4,513 |
 
-The 25,146-byte French publisher section hash is `0d3db06669f7ff202de573ef0c115068c401e82d126189843e8095ef6921447a`. Contributor attribution remains in the unchanged row-level ledger. These checks substantiate the source declarations, and they grant no additional content rights. The future distributor should check whether its delivery method needs additional notices. Any optional human-authored note needs recorded compatible terms before inclusion.
+The 25,146-byte French publisher section hash is `0d3db06669f7ff202de573ef0c115068c401e82d126189843e8095ef6921447a`. Contributor attribution remains in the row-level ledger. These checks substantiate the source declarations, and they grant no additional content rights. The future distributor should check whether its delivery method needs additional notices. Any optional human-authored note needs recorded compatible terms before inclusion.
 
-## Revision 0.2.1
+## Revision 0.2.2
 
-- Manifest SHA-256 `787e3fd659483d96b482cc6c6e18b1965b65a03e9afee7636a963fb9bd4d1a22`. 51 words, 10 sentences, 226,178
+- Manifest SHA-256 `46b0658836a75f0b4dbe33ca9f59fd3cd879d22f59a194fbe22a6345b54b13a1`. 51 words, 10 sentences, 226,227
   bytes in 12 files. Two builds matched byte for byte.
 - 很 comes from the CC-CEDICT file dated in the ledger row, gzip SHA-256
   `5a0248e6068f347aa9c74c9ca12f83b1b89dc32b1e4c23eca57d3c5aec69acdb`.
@@ -30,8 +30,8 @@ The 25,146-byte French publisher section hash is `0d3db06669f7ff202de573ef0c1150
 - Fonts from the same Noto file and tools as before, which first reproduced the 0.1.1 fonts exactly. Card: 56 glyphs,
   SHA-256 `6980623af444b12e1eeaf321056a62068c1e7a521c2e97c079dca5dfb2b1ddce`. Body: 158 glyphs, SHA-256
   `e2e6bdbb081aedb806eb41047fcd1db6a9f6365aac9d45ea5e5dcc6c11c76028`.
-- The notes on 想 and 很 were written for this pack, drafted by software, under CC BY-SA 4.0. Revision 0.2.0 was the same
-  content without them. It was never released.
+- The notes on 想 and 很 were written for this pack, drafted by software, under CC BY-SA 4.0. Revisions 0.2.0
+  and 0.2.1 were earlier drafts of the same content and were never released.
 
 ## Revision 0.1.1, exact measured prototype
 

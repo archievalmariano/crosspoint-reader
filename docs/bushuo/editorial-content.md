@@ -1,4 +1,4 @@
-# Study content 0.2.1: review sheet
+# Study content 0.2.2: review sheet
 
 **Status: not reviewed by a person.** The owner approved the corrections on 29 December 2026. No fluent Mandarin
 reader has checked or signed the content. On the same day the owner decided to release it without that review. Its
@@ -76,7 +76,7 @@ The last column gives the sentences that show the card. 16 cards have none.
 
 The answer side of these cards has a Note button.
 
-- **想:** 想要 (xiǎngyào) is one word. It means "would like", as in 您想要茶还是咖啡？
+- **想:** 想要 (xiǎngyào) is one word. It means "would like".
 - **很:** 很 is often weak. Before an adjective it is usually there for the grammar, so 很容易 can simply mean "easy". Without 很, the sentence can sound like a comparison.
 
 ## Sentences

@@ -33,7 +33,8 @@ HISTORY_PATH = Path(__file__).with_name("pack-history.json")
 # Retain every owner-approved checkpoint. See docs/bushuo/pack-format.md.
 HISTORY_CHECKPOINTS = ((2, "ee66196114d28cc3e865dcb3f35d53edee00a6a59a97058ff182dd6ad41883e2"),
                        (3, "b185febf1c2812c439a7da66cb86858817333fac984725b1c3043c77371091fb"),
-                       (4, "3c0eaf0bcc14f4809a97b77771ea652a4cada0b1df27ea3443086a2832dca53c"))
+                       (4, "3c0eaf0bcc14f4809a97b77771ea652a4cada0b1df27ea3443086a2832dca53c"),
+                       (5, "9679d3c325b551608323e2b343a04810c24fd7d0e9618762c59929bf8b099f9b"))
 CLAIM_LIMITS = {"lexeme": 512, "sense": 512, "vocabulary": 512, "example": 64}
 INDEX_SPECS = {"vocabulary": 512, "examples": 64}
 ASSETS = {

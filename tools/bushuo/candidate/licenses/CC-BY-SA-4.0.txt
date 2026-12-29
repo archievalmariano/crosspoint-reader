@@ -1,5 +1,5 @@
 CC-CEDICT contributors; downloadable edition published by MDBG.
-Selected glosses and converted citation-pinyin annotations are under Creative Commons Attribution-ShareAlike 4.0 International.
+Selected and edited glosses, converted citation-pinyin annotations and this project's card notes are under Creative Commons Attribution-ShareAlike 4.0 International.
 See attribution.jsonl for exact edition, entries, and changes. This notice is not the full text of the license.
 License: https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
