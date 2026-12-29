@@ -160,7 +160,7 @@ void checkCopy() {
       for (const auto screen : {Screen::Home, Screen::Question, Screen::ReadText, Screen::Note})
         measure(small, layoutStudy(bounds, landscape, screen, 3).notice, noticeCopy(screen, approved), 2);
     }
-    check(noticeCopy(Screen::Home) == tr(STR_BUSHUO_CANDIDATE), "unreviewed content is not marked");
+    check(noticeCopy(Screen::Home, false) == tr(STR_BUSHUO_CANDIDATE), "unreviewed content is not marked");
     char count[64];
     measure(small, aboutLineBox(layoutStudy(bounds, landscape, Screen::About, 0).text, small.data->advanceY, 0),
             aboutCopy(count, true)[0], 2);

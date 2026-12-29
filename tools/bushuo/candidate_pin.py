@@ -26,12 +26,13 @@ def pinyin_breaks(record):
 
 def render(source):
     manifest, blobs = pack.make_pack(source)
-    content, _ = pack.verify_pack(manifest, blobs)
+    approved = manifest["editorial_status"] == "approved"
+    content, _ = pack.verify_pack(manifest, blobs, require_reviewed=approved)
     history = pack.read_history(pack.HISTORY_PATH)
     pack.check_history_checkpoints(history)
     manifest_bytes = pack.encode_json(manifest)
     manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
-    if not history.check(pack.history_entry(content, manifest, manifest_sha)):
+    if not history.check(pack.entry_for(history, content, manifest, manifest_sha)):
         raise ValueError("the pack must be recorded in the pinned history")
     prefix = pack.pack_path(manifest)
     pointer = pack.encode_json({key: manifest[key] for key in ("pack_id", "revision")} |
@@ -45,7 +46,7 @@ def render(source):
              "", "namespace bushuo::candidate {", "struct Asset { const char* path; size_t bytes; const char* sha; };",
              f"inline constexpr size_t words = {manifest['counts']['vocabulary']};",
              f"inline constexpr size_t exampleCount = {manifest['counts']['examples']};",
-             f"inline constexpr bool editoriallyApproved = {str(manifest['editorial_status'] == 'approved').lower()};",
+             f"inline constexpr bool editoriallyApproved = {str(approved).lower()};",
              f"inline constexpr char revision[] = \"{manifest['revision']}\";",
              f"inline constexpr char progressNamespace[] = \"{manifest['progress_namespace']}\";"]
     for name, path, size, sha in entries:

@@ -22,9 +22,14 @@ strings are left out. The one change that remains there is a font lookup helper 
 `GfxRenderer.cpp`: 32 bytes more, same behavior. With the v1.7.0 `GfxRenderer`
 files put back, the GPD code is the v1.7.0 code except four assert line numbers.
 
-The app needs the study pack on the SD card. `tools/bushuo/pack.py build
-tools/bushuo/candidate <new folder>` writes the content of the card's `/bushuo`
-folder. The firmware accepts only the exact pack in `CandidatePin.h`. New content
+The app needs the study pack on the SD card. This writes the content of the card's
+`/bushuo` folder:
+
+```sh
+python3 -B tools/bushuo/pack.py build tools/bushuo/candidate <new folder>
+```
+
+The firmware accepts only the exact pack in `CandidatePin.h`. New content
 therefore needs a new firmware and a new `/bushuo` folder together. Without the
 folder, the app shows an error with Retry and Close.
 
@@ -52,8 +57,14 @@ Kept, because they protect the user and not the test:
 ## Changes to the app since M4.1
 
 1. Strings moved to `english.yaml`. Two messages now say "study files" instead of "candidate".
-2. `editoriallyApproved` in `CandidatePin.h` follows the pack's status. It selects the notice text. The version does the same from `pack.json`.
+2. `editoriallyApproved` in `CandidatePin.h` follows the pack's status. It selects the notice text and the `-RC` ending of the version.
 3. The core moved to `src/activities/bushuo/core`. The saved-progress model there is used only by host tests. A firmware build has no way to construct it, and there is no storage port (M5).
+
+## Normal functions that keep study screens
+
+With Quick Resume, the firmware saves the last screen to `/.crosspoint/sleep_frame.bin`
+at sleep, as for every app. If 不说 was open, that image is a study screen. A screenshot
+is also saved to the card. Neither holds saved progress.
 
 ## Not verified
 
@@ -64,6 +75,6 @@ cover 不说 together with working card writes, Wi-Fi, Bluetooth or updates.
 ## Before a release
 
 1. Finish [the editorial review](editorial-review.md), build the approved pack revision, and pin it.
-2. Set `apps_version`. Add the `x4pro-gpdb` package and the pack archive to `scripts/release/candidate.py`, the acceptance schema, `release_candidate.yml` and `docs/RELEASING.md`.
+2. Raise `apps_version`: the update check ignores a release with the same number. Add the `x4pro-gpdb` package and the pack archive to `scripts/release/candidate.py`, the acceptance schema, `release_candidate.yml` and `docs/RELEASING.md`.
 3. Add user documentation and release notes, with the card folder and the credits.
 4. Follow `docs/RELEASING.md` with the owner's authorization for each step.

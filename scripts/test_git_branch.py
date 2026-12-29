@@ -10,6 +10,7 @@ import contextlib
 import importlib.util
 import io
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -132,6 +133,19 @@ class PackageLetters(unittest.TestCase):
             self.assertEqual(env.define("CROSSPOINT_PACKAGE"), "gpdb")
             self.assertTrue(env.define("CROSSPOINT_VERSION").endswith(ending))
         self.assertNotIn("-RC", build("gpd", build_flags=WOLF).define("CROSSPOINT_VERSION"))
+
+    def test_approval_comes_from_the_compiled_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pin = Path(directory) / "src/activities/bushuo/CandidatePin.h"
+            pin.parent.mkdir(parents=True)
+            line = "inline constexpr bool editoriallyApproved = {};\n"
+            for text, expected in ((line.format("true"), True), (line.format("false"), False)):
+                pin.write_text(text, encoding="utf-8")
+                self.assertIs(gb.bushuo_is_approved(directory), expected)
+            for text in ("", line.format("1"), line.format("true") + line.format("false")):
+                pin.write_text(text, encoding="utf-8")
+                with self.subTest(text=text), self.assertRaises(ValueError):
+                    gb.bushuo_is_approved(directory)
 
     def test_invalid_and_duplicate_letters_are_refused(self):
         for package in ("x", "gx", "g,p", "g p", "gg", "gdd", "dd", "ggp", "pp", "gpdg", "a", "gpd!"):

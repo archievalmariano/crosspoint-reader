@@ -12,8 +12,8 @@ environments set CROSSPOINT_VERSION in the ini.
 """
 
 import configparser
-import json
 import os
+import re
 import subprocess
 import sys
 
@@ -127,9 +127,13 @@ def apply_package(env, package):
 
 
 def bushuo_is_approved(project_dir):
-    path = os.path.join(project_dir, 'tools', 'bushuo', 'candidate', 'pack.json')
+    # Read the pin that the firmware compiles, so the version cannot disagree with it.
+    path = os.path.join(project_dir, 'src', 'activities', 'bushuo', 'CandidatePin.h')
     with open(path, encoding='utf-8') as file:
-        return json.load(file)['editorial_status'] == 'approved'
+        found = re.findall(r'^inline constexpr bool editoriallyApproved = (true|false);$', file.read(), re.M)
+    if len(found) != 1:
+        raise ValueError(f'{path} must state editoriallyApproved once')
+    return found[0] == 'true'
 
 
 def get_crosspoint_option(project_dir, key, default):

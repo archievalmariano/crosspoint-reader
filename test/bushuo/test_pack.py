@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/bushuo"))
+import candidate_pin
 import cpfont
 import pack
 from pinyin import render_pinyin, syllable_display
@@ -448,6 +449,7 @@ class PackTest(unittest.TestCase):
         next_pin = (len(revisions), pack.sha(pack.encode_json(revisions)))
         with patch.object(pack, "HISTORY_PATH", canonical), patch.object(pack, "HISTORY_CHECKPOINTS", (first_pin, next_pin)):
             run(verify, 0, '"verification": "release"')
+            self.assertIn("editoriallyApproved = true;", candidate_pin.render(self.source))
 
 
 class HistoryTest(unittest.TestCase):
@@ -597,20 +599,24 @@ class HistoryTest(unittest.TestCase):
 
 
 class CandidateTest(unittest.TestCase):
-    def test_shipped_candidate_assets(self):
+    def test_shipped_pack_assets(self):
         source = Path(pack.__file__).parent / "candidate"
         manifest, blobs = pack.make_pack(source)
         content, glyphs = pack.verify_pack(manifest, blobs)
-        self.assertEqual(manifest["editorial_status"], "candidate")
+        status = manifest["editorial_status"]
         self.assertTrue(30 <= len(content["vocabulary"]) <= 50)
         self.assertEqual(len(content["examples"]), 10)
         self.assertEqual(glyphs, {"card": 55, "body": 158})
-        self.assertTrue(pack.read_history(pack.HISTORY_PATH).check(
-            pack.history_entry(content, manifest, pack.sha(pack.encode_json(manifest)))))
-        self.assertTrue(all(record["review"]["status"] == "candidate"
+        history = pack.read_history(pack.HISTORY_PATH)
+        self.assertTrue(history.check(
+            pack.entry_for(history, content, manifest, pack.sha(pack.encode_json(manifest)))))
+        self.assertTrue(all(record["review"]["status"] == status
                             for records in content.values() for record in records))
-        with self.assertRaisesRegex(ValueError, "editorially pending"):
+        if status == "approved":
             pack.verify_pack(manifest, blobs, require_reviewed=True)
+        else:
+            with self.assertRaisesRegex(ValueError, "editorially pending"):
+                pack.verify_pack(manifest, blobs, require_reviewed=True)
 
 
 if __name__ == "__main__":
