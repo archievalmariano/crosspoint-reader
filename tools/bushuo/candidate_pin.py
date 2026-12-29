@@ -10,7 +10,7 @@ from pinyin import syllable_display
 
 # The owner decided on 29 December 2026 to release these revisions without a
 # fluent reader's review. Their records stay unsigned.
-WAIVED_REVISIONS = ("0.2.0",)
+WAIVED_REVISIONS = ("0.2.1",)
 
 
 def pinyin_breaks(record):

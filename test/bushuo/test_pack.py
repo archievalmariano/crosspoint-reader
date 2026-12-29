@@ -606,7 +606,8 @@ class CandidateTest(unittest.TestCase):
         status = manifest["editorial_status"]
         self.assertEqual(len(content["vocabulary"]), 51)
         self.assertEqual(len(content["examples"]), 10)
-        self.assertEqual(glyphs, {"card": 56, "body": 157})
+        self.assertEqual({v["hanzi"] for v in content["vocabulary"] if "grammar_note" in v}, {"想", "很"})
+        self.assertEqual(glyphs, {"card": 56, "body": 158})
         history = pack.read_history(pack.HISTORY_PATH)
         self.assertTrue(history.check(
             pack.entry_for(history, content, manifest, pack.sha(pack.encode_json(manifest)))))

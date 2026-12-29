@@ -8,7 +8,7 @@ released yet.
 |---|---|
 | Base | v1.7.0, `ebb86c1dac1f89be323fb7afb308624e7fb474fd` |
 | App source | M4.1, `ac58c93231c540896746ab9cc66daf6aa6524bdd` (`tools/bushuo/m4`, `tools/bushuo/m3`) |
-| Study pack | `bushuo-beginner` 0.2.0, manifest `762ea95820e789be69615cb387a82b7064fa523af0dbc12303dae90758eeb82c` |
+| Study pack | `bushuo-beginner` 0.2.1, manifest `787e3fd659483d96b482cc6c6e18b1965b65a03e9afee7636a963fb9bd4d1a22` |
 
 ## Build
 
@@ -75,8 +75,8 @@ cover 不说 together with working card writes, Wi-Fi, Bluetooth or updates.
 
 ## Before a release
 
-1. **The review by a fluent reader is waived, not done.** The owner decided this on 29 December 2026 for revision 0.2.0
-   (`WAIVED_REVISIONS` in `tools/bushuo/candidate_pin.py`). The records stay unsigned. A new revision needs a new
+1. **The review by a fluent reader is waived, not done.** The owner decided this on 29 December 2026 for this
+   content, now revision 0.2.1 (`WAIVED_REVISIONS` in `tools/bushuo/candidate_pin.py`). The records stay unsigned. A new revision needs a new
    decision or a real review, else its version ends in `-RC` and the release tools refuse it.
 2. The release workflow builds `x4pro-gpdb` and `bushuo-card-files.zip`. It refuses a pack that the app does not accept.
 3. Follow `docs/RELEASING.md` with the owner's authorization for each step. `x4pro-gpdb` is recorded as CI-verified only,

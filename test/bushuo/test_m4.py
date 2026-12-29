@@ -41,9 +41,14 @@ class M4Test(unittest.TestCase):
             words.write_text("".join(
                 "\t".join(row[key] for key in ("hanzi", "pinyin_display", "meaning_en")) + "\n" for row in records
             ), encoding="utf-8")
+            notes = Path(temp) / "notes.txt"
+            records = map(json.loads, (CANDIDATE / "vocabulary.jsonl").read_text().splitlines())
+            notes.write_text("".join(
+                row["grammar_note"]["text"] + "\n" for row in records if "grammar_note" in row
+            ), encoding="utf-8")
             self.run_native_test(
                 M4_TEST / "ReadingLayoutTest.cpp",
-                [CANDIDATE / "fonts/body.cpfont", fixture, words, CANDIDATE / "fonts/card.cpfont"],
+                [CANDIDATE / "fonts/body.cpfont", fixture, words, CANDIDATE / "fonts/card.cpfont", notes],
                 [NATIVE / "ReadingLayout.cpp", NATIVE / "StudyLayout.cpp", CORE / "Review.cpp", CORE / "Progress.cpp"],
             )
 

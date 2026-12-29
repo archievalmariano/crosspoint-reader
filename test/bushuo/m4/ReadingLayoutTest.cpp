@@ -132,7 +132,7 @@ void verifyNavigation(size_t english, size_t pageCount) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  check(argc == 5, "need exact body and card fonts and candidate fixtures");
+  check(argc == 6, "need exact body and card fonts and candidate fixtures");
   auto* file = std::fopen(argv[1], "rb");
   check(file, "open body font");
   medium.size = std::fread(medium.bytes.data(), 1, medium.bytes.size(), file);
@@ -184,6 +184,23 @@ int main(int argc, char** argv) {
     }
   }
   check(example == bushuo::candidate::exampleCount, "checked every pinned example");
+
+  std::ifstream notes(argv[5]);
+  size_t noteCount = 0;
+  for (std::string note; std::getline(notes, note); ++noteCount) {
+    for (const auto bounds : regions) {
+      warm(font, note.c_str());
+      const auto box = bushuo::layoutStudy(bounds, bounds.width > bounds.height, Screen::Note, 3).text;
+      const ReadingViewport viewport{box.width, box.height - 26};
+      check(layout.build(note, {}, {}, viewport, face) == ReadingLayout::Result::Ready, "lay out a card note");
+      verifyPages(layout, face, note, viewport, 0, layout.pageCount(), ReadingLayout::Part::Text);
+      check(bounds.width > bounds.height || layout.pageCount() == 1, "a card note needs one portrait page");
+    }
+  }
+  check(noteCount ==
+            size_t(std::count_if(std::begin(bushuo::candidate::vocabulary), std::end(bushuo::candidate::vocabulary),
+                                 [](const auto& record) { return record.hasNote; })),
+        "checked every card note");
 
   constexpr auto closing = "我爱你。"sv;
   warm(font, closing.data());

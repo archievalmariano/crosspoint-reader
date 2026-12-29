@@ -1,6 +1,6 @@
 # Beginner prototype editorial handoff
 
-**No human review was done.** The owner released revision 0.2.0 without one on 29 December 2026. Revision 0.1.1 contains 50 selected lexical entries and 10 short Tatoeba sentence pairs. Every content row has a pending review record. This is a curated beginner collection, with no official HSK completeness claim.
+**No human review was done.** On 29 December 2026 the owner decided to release the current content without one. Revision 0.1.1 contains 50 selected lexical entries and 10 short Tatoeba sentence pairs. Every content row has a pending review record. This is a curated beginner collection, with no official HSK completeness claim.
 
 The vocabulary covers pronouns, basic verbs, food and drinks, numbers and classifiers, visually similar forms and contrasting tones. The reading examples include 他 and 她 in parallel constructions, tea and coffee with 和 and 还是, 两杯 and 一个, a numbered lesson with 二, and a short 妈／马／骂／吗 tone contrast. The constructed tone example is a human-contributed corpus sentence and is appropriate to review as articulation practice. Check whether its artificial context fits the reading set.
 

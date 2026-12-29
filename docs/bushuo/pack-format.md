@@ -81,7 +81,7 @@ Candidate revisions remain in the audit history. A candidate can propose a corre
 
 ### Checkpoints and release validation
 
-The validator source contains an ordered list of owner-approved checkpoints. Each pins the length and SHA-256 of an ordered prefix of the revision array, encoded as for fingerprints above. The M2-A checkpoint pins two unpublished candidate revisions. Its prefix SHA-256 is `ee66196114d28cc3e865dcb3f35d53edee00a6a59a97058ff182dd6ad41883e2`. The checked-in ledger file SHA-256 is `6e104d59e87b6367062464991a382ba7112a4572eea390bae63237b03e7fe05f`. The old 0.1.0 claims remain reserved even though its superseded ordinal spelling fails current pack validation.
+The validator source contains an ordered list of owner-approved checkpoints. Each pins the length and SHA-256 of an ordered prefix of the revision array, encoded as for fingerprints above. The M2-A checkpoint pins two unpublished candidate revisions. Its prefix SHA-256 is `ee66196114d28cc3e865dcb3f35d53edee00a6a59a97058ff182dd6ad41883e2`. The current list and prefix hashes are `HISTORY_CHECKPOINTS` in `pack.py`. The old 0.1.0 claims remain reserved even though its superseded ordinal spelling fails current pack validation.
 
 Use the following workflow to propose a new ledger revision. When a reviewed gloss correction is needed, add `--corrections ./corrections.json` to both `build` and `history-record`. That file contains just the correction array.
 

@@ -1,4 +1,4 @@
-# Study content 0.2.0: review sheet
+# Study content 0.2.1: review sheet
 
 **Status: not reviewed by a person.** The owner approved the corrections on 29 December 2026. No fluent Mandarin
 reader has checked or signed the content. On the same day the owner decided to release it without that review. Its
@@ -72,6 +72,13 @@ The last column gives the sentences that show the card. 16 cards have none.
 | 50 | 容易 | róngyì | easy | 9 |
 | 51 | 很 | hěn | very | 9 |
 
+## Card notes
+
+The answer side of these cards has a Note button.
+
+- **想:** 想要 (xiǎngyào) is one word. It means "would like", as in 您想要茶还是咖啡？
+- **很:** 很 is often weak. Before an adjective it is usually there for the grammar, so 很容易 can simply mean "easy". Without 很, the sentence can sound like a comparison.
+
 ## Sentences
 
 | # | Sentence | Pinyin | English |
@@ -93,5 +100,6 @@ The last column gives the sentences that show the card. 16 cards have none.
 - 很 is new as card 51. 麻 stays, for the tone set 妈 麻 马 骂.
 - Sentence 5 has `hēle` as one word and "drank". Sentence 7 is linked to 想 and 要. Sentence 9 has 很. Sentence 10
   says "Mom".
+- 想 and 很 have a note.
 - Every changed meaning has a new sense ID and item ID. An ID may stay only after a named person confirms the same
   meaning, and nobody has. No reader has saved progress, so new IDs lose nothing.
