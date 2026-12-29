@@ -1,6 +1,6 @@
 # M2 source and font ledger
 
-The row-level ledger in `tools/bushuo/candidate/attribution.jsonl` records 81 entries, including each selected CC-CEDICT line, each Tatoeba sentence and translation, each example's dictionary reading alignment, and the font source. The candidate retains the source sentence and translation text. It uses selected CC-CEDICT sense excerpts and structured citation-reading annotations. The prototype rights and attribution are tracked by component.
+The row-level ledger in `tools/bushuo/candidate/attribution.jsonl` records 82 entries, including each selected CC-CEDICT line, each Tatoeba sentence and translation, each example's dictionary reading alignment, and the font source. Except for the edits listed under revision 0.2.0, the pack retains the source sentence and translation text. It uses selected CC-CEDICT sense excerpts and structured citation-reading annotations. The prototype rights and attribution are tracked by component.
 
 | Source | Pinned evidence | Terms and use |
 |---|---|---|
@@ -19,7 +19,19 @@ The two Creative Commons notices are retained and the full legal codes are now i
 
 The 25,146-byte French publisher section hash is `0d3db06669f7ff202de573ef0c115068c401e82d126189843e8095ef6921447a`. Contributor attribution remains in the unchanged row-level ledger. These checks substantiate the source declarations, and they grant no additional content rights. The future distributor should check whether its delivery method needs additional notices. Any optional human-authored note needs recorded compatible terms before inclusion.
 
-## Exact measured prototype
+## Revision 0.2.0
+
+- Manifest SHA-256 `762ea95820e789be69615cb387a82b7064fa523af0dbc12303dae90758eeb82c`. 51 words, 10 sentences, 224,780
+  bytes in 12 files. Two builds matched byte for byte.
+- 很 comes from the CC-CEDICT file dated in the ledger row, gzip SHA-256
+  `5a0248e6068f347aa9c74c9ca12f83b1b89dc32b1e4c23eca57d3c5aec69acdb`.
+- Three Tatoeba texts were edited: the English of sentences 5 and 10, and the Chinese of sentence 9. The ledger states each
+  change. The other texts are unchanged.
+- Fonts from the same Noto file and tools as before, which first reproduced the 0.1.1 fonts exactly. Card: 56 glyphs,
+  SHA-256 `6980623af444b12e1eeaf321056a62068c1e7a521c2e97c079dca5dfb2b1ddce`. Body: 157 glyphs, SHA-256
+  `ac88c276e580c5c74106b5545c2c29534bc5d39a1ffd56e6a28ae6346cdb314a`.
+
+## Revision 0.1.1, exact measured prototype
 
 - The final M2-A host checkpoint passed all 40 tests. Candidate builds in two isolated output directories matched byte for byte across all 12 files. Both passed host validation and the candidate remained ineligible for release validation. The two shipped font binaries matched their existing hashes. This check repackaged the existing subsets.
 - Revision 0.1.1 active manifest SHA-256 `2d7eb8634fd8707919d1a627572b3e58ac963530357be8dc7d467b210bf5bf34`. Revision 0.1.0 manifest SHA-256 `74a521434966feb5268ae3853b4e93eec8167f770253660bde257cfb48aeb0af` is retained in the host history as a superseded candidate.

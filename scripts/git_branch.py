@@ -126,13 +126,13 @@ def apply_package(env, package):
         env.Replace(SRC_FILTER=list(base) + excluded)
 
 
-def bushuo_is_approved(project_dir):
+def bushuo_may_be_released(project_dir):
     # Read the pin that the firmware compiles, so the version cannot disagree with it.
     path = os.path.join(project_dir, 'src', 'activities', 'bushuo', 'CandidatePin.h')
     with open(path, encoding='utf-8') as file:
-        found = re.findall(r'^inline constexpr bool editoriallyApproved = (true|false);$', file.read(), re.M)
+        found = re.findall(r'^inline constexpr bool releaseAllowed = (true|false);$', file.read(), re.M)
     if len(found) != 1:
-        raise ValueError(f'{path} must state editoriallyApproved once')
+        raise ValueError(f'{path} must state releaseAllowed once')
     return found[0] == 'true'
 
 
@@ -171,8 +171,8 @@ def inject_version(env):
     version_string = f'{base_version}-A{apps_version}'
     if package:
         version_string += f'-{package.upper()}'
-    if 'b' in package and not bushuo_is_approved(project_dir):
-        version_string += '-RC'  # the study content still waits for editorial approval
+    if 'b' in package and not bushuo_may_be_released(project_dir):
+        version_string += '-RC'  # the study content is neither reviewed nor released by the owner
     _define(env, 'CROSSPOINT_VERSION', version_string)
     print(f'CrossPoint build version: {version_string}')
 

@@ -156,14 +156,20 @@ void checkCopy() {
     for (const auto* line : {tr(STR_BUSHUO_BACK_HINT), tr(STR_BUSHUO_EXIT_RETRY)})
       measure(small, layoutStudy(bounds, landscape, Screen::About, 0).hint, line, 2);
 
-    for (const bool approved : {false, true}) {
+    for (const bool released : {false, true}) {
       for (const auto screen : {Screen::Home, Screen::Question, Screen::ReadText, Screen::Note})
-        measure(small, layoutStudy(bounds, landscape, screen, 3).notice, noticeCopy(screen, approved), 2);
+        measure(small, layoutStudy(bounds, landscape, screen, 3).notice, noticeCopy(screen, released), 2);
     }
-    check(noticeCopy(Screen::Home, false) == tr(STR_BUSHUO_CANDIDATE), "unreviewed content is not marked");
+    check(noticeCopy(Screen::Home, false) == tr(STR_BUSHUO_CANDIDATE), "unreleased content is not marked");
+    check(noticeCopy(Screen::Home, true) == tr(STR_BUSHUO_SESSION), "released content is marked as a candidate");
     char count[64];
-    measure(small, aboutLineBox(layoutStudy(bounds, landscape, Screen::About, 0).text, small.data->advanceY, 0),
-            aboutCopy(count, true)[0], 2);
+    const auto status = aboutLineBox(layoutStudy(bounds, landscape, Screen::About, 0).text, small.data->advanceY, 0);
+    check(aboutCopy(count, true, true)[0] == tr(STR_BUSHUO_REVIEWED) &&
+              aboutCopy(count, false, true)[0] == tr(STR_BUSHUO_UNREVIEWED) &&
+              aboutCopy(count, false, false)[0] == tr(STR_BUSHUO_CANDIDATE),
+          "About misstates the review");
+    for (const bool approved : {false, true})
+      for (const bool released : {false, true}) measure(small, status, aboutCopy(count, approved, released)[0], 2);
     const auto lines = aboutCopy(count);
     const auto about = layoutStudy(bounds, landscape, Screen::About, 0);
     for (size_t i = 0; i < lines.size(); ++i) {

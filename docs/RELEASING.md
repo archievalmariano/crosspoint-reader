@@ -31,7 +31,7 @@ Scripts: `scripts/release/candidate.py`, with the acceptance schema
    - every build reports `CrossPoint build version: <version>-<PACKAGE>`;
    - the release is exactly the 18 firmware files below plus `e3-host-evidence.json`,
      `post-launch-host-evidence.json` (§2a) and `bushuo-card-files.zip`;
-   - the 不说 study content is signed as reviewed, and `x4pro-gpdb` accepts exactly the files in the ZIP;
+   - the 不说 study content is signed, or the owner released that revision without a review, and `x4pro-gpdb` accepts exactly the files in the ZIP;
    - every host test passes on the run's own commit, and each required E3 host
      test (`hostCovered` in `acceptance-v1.json`) ran and passed, none skipped
      (the `e3-host-tests` job; its `e3-host-evidence.json` is a release file);

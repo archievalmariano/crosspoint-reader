@@ -121,31 +121,31 @@ class PackageLetters(unittest.TestCase):
                 for f in missing:
                     self.assertIn(f, str(ctx.exception))
 
-    def test_b_is_x4_pro_only_and_marks_unapproved_content(self):
+    def test_b_is_x4_pro_only_and_marks_unreleased_content(self):
         with self.assertRaises(ValueError):
             build("gpdb", build_flags=WOLF)
-        approved = gb.bushuo_is_approved
-        self.addCleanup(setattr, gb, "bushuo_is_approved", approved)
+        approved = gb.bushuo_may_be_released
+        self.addCleanup(setattr, gb, "bushuo_may_be_released", approved)
         for status, ending in ((False, "-GPDB-RC"), (True, "-GPDB")):
-            gb.bushuo_is_approved = lambda _, status=status: status
+            gb.bushuo_may_be_released = lambda _, status=status: status
             env = build("bdpg", build_flags=(*WOLF, *X4PRO))
             self.assertApps(env, "gpdb")
             self.assertEqual(env.define("CROSSPOINT_PACKAGE"), "gpdb")
             self.assertTrue(env.define("CROSSPOINT_VERSION").endswith(ending))
         self.assertNotIn("-RC", build("gpd", build_flags=WOLF).define("CROSSPOINT_VERSION"))
 
-    def test_approval_comes_from_the_compiled_pin(self):
+    def test_release_flag_comes_from_the_compiled_pin(self):
         with tempfile.TemporaryDirectory() as directory:
             pin = Path(directory) / "src/activities/bushuo/CandidatePin.h"
             pin.parent.mkdir(parents=True)
-            line = "inline constexpr bool editoriallyApproved = {};\n"
+            line = "inline constexpr bool releaseAllowed = {};\n"
             for text, expected in ((line.format("true"), True), (line.format("false"), False)):
                 pin.write_text(text, encoding="utf-8")
-                self.assertIs(gb.bushuo_is_approved(directory), expected)
+                self.assertIs(gb.bushuo_may_be_released(directory), expected)
             for text in ("", line.format("1"), line.format("true") + line.format("false")):
                 pin.write_text(text, encoding="utf-8")
                 with self.subTest(text=text), self.assertRaises(ValueError):
-                    gb.bushuo_is_approved(directory)
+                    gb.bushuo_may_be_released(directory)
 
     def test_invalid_and_duplicate_letters_are_refused(self):
         for package in ("x", "gx", "g,p", "g p", "gg", "gdd", "dd", "ggp", "pp", "gpdg", "a", "gpd!"):

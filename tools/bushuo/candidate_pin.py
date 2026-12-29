@@ -8,6 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pack
 from pinyin import syllable_display
 
+# The owner decided on 29 December 2026 to release these revisions without a
+# fluent reader's review. Their records stay unsigned.
+WAIVED_REVISIONS = ("0.2.0",)
+
 
 def pinyin_breaks(record):
     # Break only at verified syllable starts and keep separators in the source.
@@ -47,6 +51,8 @@ def render(source):
              f"inline constexpr size_t words = {manifest['counts']['vocabulary']};",
              f"inline constexpr size_t exampleCount = {manifest['counts']['examples']};",
              f"inline constexpr bool editoriallyApproved = {str(approved).lower()};",
+             f"inline constexpr bool releaseAllowed = "
+             f"{str(approved or manifest['revision'] in WAIVED_REVISIONS).lower()};",
              f"inline constexpr char revision[] = \"{manifest['revision']}\";",
              f"inline constexpr char progressNamespace[] = \"{manifest['progress_namespace']}\";"]
     for name, path, size, sha in entries:

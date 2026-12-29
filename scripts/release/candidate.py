@@ -275,7 +275,8 @@ def read_sums(data: bytes) -> dict:
 
 
 def study_files(app: bytes) -> bytes:
-    """The SD card's /bushuo folder as a ZIP: the reviewed pack that this app image accepts."""
+    """The SD card's /bushuo folder as a ZIP: the pack that this app image accepts. The content is signed,
+    or the owner released this revision without a review (candidate_pin.WAIVED_REVISIONS).."""
     tools = ROOT / "tools" / "bushuo"
     sys.path.insert(0, str(tools))
     try:
@@ -283,9 +284,10 @@ def study_files(app: bytes) -> bytes:
         import pack
 
         manifest, blobs = pack.make_pack(tools / "candidate")
-        pack.verify_pack(manifest, blobs, require_reviewed=True)
+        pack.verify_pack(manifest, blobs)
         pin = (ROOT / "src" / "activities" / "bushuo" / "CandidatePin.h").read_text(encoding="utf-8")
         require(candidate_pin.render(tools / "candidate") == pin, "CandidatePin.h does not match the study pack")
+        require("inline constexpr bool releaseAllowed = true;" in pin, "the study pack may not be released")
         require(sha256(pack.encode_json(manifest)).encode("ascii") in app, "the app does not accept this study pack")
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "bushuo"

@@ -86,16 +86,19 @@ inline Box controlLabelBox(Box box, bool subtitle) {
 
 inline Box controlSubtitleBox(Box box) { return {box.x + 12, box.y + 37, box.width - 24, 22}; }
 
-// Unreviewed content says so on every screen that shows it.
-inline const char* noticeCopy(Screen screen, bool approved = candidate::editoriallyApproved) {
-  if (approved) return tr(STR_BUSHUO_SESSION);
+// Content that may not be released says so on every screen that shows it.
+inline const char* noticeCopy(Screen screen, bool released = candidate::releaseAllowed) {
+  if (released) return tr(STR_BUSHUO_SESSION);
   return screen == Screen::Home ? tr(STR_BUSHUO_CANDIDATE) : tr(STR_BUSHUO_SESSION_SHORT);
 }
 
-inline auto aboutCopy(char (&count)[64], bool approved = candidate::editoriallyApproved) {
+inline auto aboutCopy(char (&count)[64], bool approved = candidate::editoriallyApproved,
+                      bool released = candidate::releaseAllowed) {
   std::snprintf(count, sizeof(count), tr(STR_BUSHUO_CONTENT_COUNTS), bushuo::candidate::revision,
                 bushuo::candidate::words, bushuo::candidate::exampleCount);
-  return std::array{approved ? tr(STR_BUSHUO_REVIEWED) : tr(STR_BUSHUO_CANDIDATE),
+  return std::array{approved   ? tr(STR_BUSHUO_REVIEWED)
+                    : released ? tr(STR_BUSHUO_UNREVIEWED)
+                               : tr(STR_BUSHUO_CANDIDATE),
                     static_cast<const char*>(count),
                     tr(STR_BUSHUO_SESSION),
                     tr(STR_BUSHUO_RESUME_HINT),

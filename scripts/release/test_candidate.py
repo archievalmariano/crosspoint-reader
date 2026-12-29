@@ -462,21 +462,19 @@ class E3HostEvidenceTests(Base):
 
 
 class StudyFilesTests(unittest.TestCase):
-    TOOLS = c.ROOT / "tools/bushuo"
-
-    def test_only_a_reviewed_pack_that_the_app_accepts_is_packed(self):
-        pin = (c.ROOT / "src/activities/bushuo/CandidatePin.h").read_text(encoding="utf-8")
-        app = pin.encode()  # the image holds the same manifest digest
-        if json.loads((self.TOOLS / "candidate/pack.json").read_text())["editorial_status"] != "approved":
-            with self.assertRaisesRegex(c.Problem, "editorially pending"):
-                c.study_files(app)
-            with patch.dict(sys.modules), patch.object(sys, "path", [str(self.TOOLS), *sys.path]):
-                import pack
-                verify = pack.verify_pack
-                with patch.object(pack, "verify_pack", lambda m, b, require_reviewed=False: verify(m, b)):
-                    self.check(app)
-        else:
-            self.check(app)
+    def test_only_a_releasable_pack_that_the_app_accepts_is_packed(self):
+        app = (c.ROOT / "src/activities/bushuo/CandidatePin.h").read_bytes()  # holds the manifest digest
+        self.check(app)
+        with patch.dict(sys.modules), patch.object(sys, "path", [str(c.ROOT / "tools/bushuo"), *sys.path]):
+            import candidate_pin
+            with patch.object(candidate_pin, "WAIVED_REVISIONS", ()):
+                blocked = candidate_pin.render(c.ROOT / "tools/bushuo/candidate")
+                self.assertIn("releaseAllowed = false;", blocked)
+                with self.assertRaisesRegex(c.Problem, "CandidatePin.h does not match"):
+                    c.study_files(app)
+                with patch.object(Path, "read_text", lambda *a, **k: blocked), \
+                        self.assertRaisesRegex(c.Problem, "may not be released"):
+                    c.study_files(app)
 
     def check(self, app):
         data = c.study_files(app)

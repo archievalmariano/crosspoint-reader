@@ -604,9 +604,9 @@ class CandidateTest(unittest.TestCase):
         manifest, blobs = pack.make_pack(source)
         content, glyphs = pack.verify_pack(manifest, blobs)
         status = manifest["editorial_status"]
-        self.assertTrue(30 <= len(content["vocabulary"]) <= 50)
+        self.assertEqual(len(content["vocabulary"]), 51)
         self.assertEqual(len(content["examples"]), 10)
-        self.assertEqual(glyphs, {"card": 55, "body": 158})
+        self.assertEqual(glyphs, {"card": 56, "body": 157})
         history = pack.read_history(pack.HISTORY_PATH)
         self.assertTrue(history.check(
             pack.entry_for(history, content, manifest, pack.sha(pack.encode_json(manifest)))))
@@ -617,6 +617,14 @@ class CandidateTest(unittest.TestCase):
         else:
             with self.assertRaisesRegex(ValueError, "editorially pending"):
                 pack.verify_pack(manifest, blobs, require_reviewed=True)
+
+    def test_a_waiver_releases_without_claiming_a_review(self):
+        source = Path(pack.__file__).parent / "candidate"
+        pin = candidate_pin.render(source)
+        self.assertIn("editoriallyApproved = false;", pin)
+        self.assertIn("releaseAllowed = true;", pin)
+        with patch.object(candidate_pin, "WAIVED_REVISIONS", ("0.1.1",)):
+            self.assertIn("releaseAllowed = false;", candidate_pin.render(source))
 
 
 if __name__ == "__main__":

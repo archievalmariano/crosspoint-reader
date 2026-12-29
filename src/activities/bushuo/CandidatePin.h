@@ -6,88 +6,90 @@
 
 namespace bushuo::candidate {
 struct Asset { const char* path; size_t bytes; const char* sha; };
-inline constexpr size_t words = 50;
+inline constexpr size_t words = 51;
 inline constexpr size_t exampleCount = 10;
 inline constexpr bool editoriallyApproved = false;
-inline constexpr char revision[] = "0.1.1";
+inline constexpr bool releaseAllowed = true;
+inline constexpr char revision[] = "0.2.0";
 inline constexpr char progressNamespace[] = "649168ad95e24d08a69361030a1493fd";
-inline constexpr Asset pointer{"/bushuo/active.json", 134, "0c900e84be54b0b9365dc24687f090be6a66101de747b8e9f17799aed58b57f9"};
-inline constexpr Asset manifest{"/bushuo/packs/bushuo-beginner/0.1.1/manifest.json", 1808, "2d7eb8634fd8707919d1a627572b3e58ac963530357be8dc7d467b210bf5bf34"};
-inline constexpr Asset asset_vocabulary{"/bushuo/packs/bushuo-beginner/0.1.1/vocabulary.jsonl", 28454, "81aec56dc49e944355a027b0b593d405f34d3266caab0aca2e5373eca7ff7820"};
-inline constexpr Asset asset_vocabulary_index{"/bushuo/packs/bushuo-beginner/0.1.1/vocabulary.idx", 1244, "07eec4180c10d735e84981850be94a295b8dd60d9415f691d85a4c1ca6e7a304"};
-inline constexpr Asset asset_examples{"/bushuo/packs/bushuo-beginner/0.1.1/examples.jsonl", 11448, "c8e36612380fa13c3543512d70bd81e8fd8ea0f892375d9ab01e0ff0f962852a"};
-inline constexpr Asset asset_examples_index{"/bushuo/packs/bushuo-beginner/0.1.1/examples.idx", 284, "2418bff87cd00b09d6380d9128698c248d6c594a048a4488a7056983dbd57402"};
-inline constexpr Asset asset_attribution{"/bushuo/packs/bushuo-beginner/0.1.1/attribution.jsonl", 48227, "6c4608817bbb537b4dbac9ebff551a40b88bed906b8738d636884b657a5a1a74"};
-inline constexpr Asset asset_card{"/bushuo/packs/bushuo-beginner/0.1.1/fonts/card.cpfont", 51289, "fad043b87c3804e3f95025d4b95c8b5aa4d9dee0490fc1c422f6669712057a74"};
-inline constexpr Asset asset_body{"/bushuo/packs/bushuo-beginner/0.1.1/fonts/body.cpfont", 28268, "3ff898cc2c5bbb9456edd56d243a10494fa909785ed00f56bd87b0ac6838ddde"};
-inline constexpr Asset license_9{"/bushuo/packs/bushuo-beginner/0.1.1/licenses/CC-BY-2.0-FR.html", 25814, "45c832ed20ed73a5faa487e779d8ebb917075b7e2b4032362d6452a623e1f727"};
-inline constexpr Asset license_10{"/bushuo/packs/bushuo-beginner/0.1.1/licenses/CC-BY-SA-4.0.txt", 20565, "22eead3c7cde794672003a67cf758935efb232b31ea30708a5ee7bc4b7ea14d4"};
-inline constexpr Asset license_11{"/bushuo/packs/bushuo-beginner/0.1.1/licenses/OFL-1.1.txt", 4513, "d5e2ec643800ac2318459d48f92f440bd6f6715d2e709ad32267871cd3c4a716"};
+inline constexpr Asset pointer{"/bushuo/active.json", 134, "5e86a9c607a1cabbc0e21fcb5ae4bef38114d6645f4639cd66405fa6d08a1ae7"};
+inline constexpr Asset manifest{"/bushuo/packs/bushuo-beginner/0.2.0/manifest.json", 1808, "762ea95820e789be69615cb387a82b7064fa523af0dbc12303dae90758eeb82c"};
+inline constexpr Asset asset_vocabulary{"/bushuo/packs/bushuo-beginner/0.2.0/vocabulary.jsonl", 29076, "9c4a22e6c70308a9e0ed9a7ce9df6685c7e5e2f523e448d253a81de3e89befc0"};
+inline constexpr Asset asset_vocabulary_index{"/bushuo/packs/bushuo-beginner/0.2.0/vocabulary.idx", 1268, "737dc623afe6700fd9a554ed8aebc00cf2695e426681a1be9e5c0d7ef2f74a47"};
+inline constexpr Asset asset_examples{"/bushuo/packs/bushuo-beginner/0.2.0/examples.jsonl", 11647, "084119afa457fe7b463bf4c20d569fa20a27198572354e8c089fe90f66e6386a"};
+inline constexpr Asset asset_examples_index{"/bushuo/packs/bushuo-beginner/0.2.0/examples.idx", 284, "8c703351f5827a2a2cd2d97e975a931085326afac7feac9656a58366e66ffe2e"};
+inline constexpr Asset asset_attribution{"/bushuo/packs/bushuo-beginner/0.2.0/attribution.jsonl", 48887, "d418b00235a3ff651d9fda10c902d9e4c83104e2055e77d21ac3f616c475f776"};
+inline constexpr Asset asset_card{"/bushuo/packs/bushuo-beginner/0.2.0/fonts/card.cpfont", 52325, "6980623af444b12e1eeaf321056a62068c1e7a521c2e97c079dca5dfb2b1ddce"};
+inline constexpr Asset asset_body{"/bushuo/packs/bushuo-beginner/0.2.0/fonts/body.cpfont", 28459, "ac88c276e580c5c74106b5545c2c29534bc5d39a1ffd56e6a28ae6346cdb314a"};
+inline constexpr Asset license_9{"/bushuo/packs/bushuo-beginner/0.2.0/licenses/CC-BY-2.0-FR.html", 25814, "45c832ed20ed73a5faa487e779d8ebb917075b7e2b4032362d6452a623e1f727"};
+inline constexpr Asset license_10{"/bushuo/packs/bushuo-beginner/0.2.0/licenses/CC-BY-SA-4.0.txt", 20565, "22eead3c7cde794672003a67cf758935efb232b31ea30708a5ee7bc4b7ea14d4"};
+inline constexpr Asset license_11{"/bushuo/packs/bushuo-beginner/0.2.0/licenses/OFL-1.1.txt", 4513, "d5e2ec643800ac2318459d48f92f440bd6f6715d2e709ad32267871cd3c4a716"};
 inline constexpr const Asset* assets[]{
     &pointer, &manifest, &asset_vocabulary, &asset_vocabulary_index, &asset_examples, &asset_examples_index, &asset_attribution, &asset_card, &asset_body, &license_9, &license_10, &license_11};
 struct Record { const char* id; size_t offset; size_t bytes; const char* sha; bool hasNote; const char* pinyinBreaks; };
 inline constexpr Record vocabulary[]{
-    {"f8dbe4e76f9e5127b42016ea5e7724ee", 0, 679, "6d7af75580d524d454d30070dac005167c6e342a0e6237470dd703531859e612", false, ""},
-    {"a771d84ba9f65abcb7330a055e71f578", 680, 537, "5aef2bc89cb7f5a36f568bb2e5018d2af45f58e11b8f122132b85b50f9e1ec02", false, ""},
-    {"5687125fb3ac507db5e8cd185d0e97cd", 1218, 551, "d5648858dc2e4166c4f016380490f8cb5ad567d5a2eb328ddafdd94e43ee4de7", false, ""},
-    {"ab4e1fcbde4e5299a729f8b2a151ee95", 1770, 576, "b4313b8b7ecfbd76b9b85b4b95be5ce994a471335244d3971dd54bcbeba5f510", false, ""},
-    {"078ff9921bf45e6bb94a22ba8ad2bfbd", 2347, 537, "cf5c6b3f461b450428fb51d9d7eb680a108114772329e869c90b62ca0190b0fb", false, ""},
-    {"c7e16e2e80a15248bb42c575f3a88bd8", 2885, 640, "7842c506a1f1d3ac0fb9487ae247ad6925f39bfca05f8c16e634d30a96e0af26", false, "\x03"},
-    {"2300c0b3453c5f8cb532ae03ed4d26e6", 3526, 612, "d9a8c63aa0c7c202c75b928d67046f55bfa494c18e7b8847399d98e2d5ca235d", false, "\x03"},
-    {"b3f79adb77ef52b3b339e2a1231bbaf5", 4139, 610, "f204056dfc7659a8dc7d424409f310c75eef10e24b0ce517362d34492146cf2a", false, "\x03"},
-    {"2b1934d04e9054bb9d475d4be73deb0d", 4750, 576, "5e1e2746b4e36fb3351a6b2f19376a68e55b2040f1be914aed4b291f4b0b1ac1", false, ""},
-    {"92bb19935b185d0f98fd3c6a10350778", 5327, 509, "fefd6b02cce7bc924e09be747187739d03c6c4f3f44123749dbb6e8fb0366639", false, ""},
-    {"2acdecc129395c109efd6014976580c1", 5837, 537, "cee8682061d53be507da07208da4f5c3e5f9d7df4b172e688d748506be873526", false, ""},
-    {"bc9e07380b2f539282f06c4827deac94", 6375, 577, "7ec970340dd0dde91dab98ac064aa966ae2cdc477aa66f864226fb1c8142e99d", false, ""},
-    {"85a64b2fe93a5fd69210ac7d70cf810a", 6953, 597, "fbffd623a9c935b27d1a78285a044df19dcbd66c6c533791377a6ba467af5f0e", false, ""},
-    {"6978706276de5e7c9f4a746da058eae4", 7551, 552, "4c03d4c14f82bc880c70c4ff2299065294689dc5a08abab147b7e4c4511f9766", false, ""},
-    {"43b8f99542245224856f86257929e373", 8104, 638, "ccbda5862c62a642e9d6e95411907b02e9b899569b0a9e76aced5e32793a4ca0", false, "\x04"},
-    {"a009e17895b15003854802d2a76c4cfc", 8743, 572, "4769e97d1cee0112dc48fc0bd6b7589249318ff10cea8fb84047c7823e845496", false, ""},
-    {"12b1c5687eb75212a09870b3730a7f67", 9316, 537, "e0beaba700170b4fb98defab334a3c4c994adab42dfcbbb52c9bc70ce6c0b197", false, ""},
-    {"83bb6a44b7cd51dca9158a628a2e1e2d", 9854, 578, "e2722e9ef9bef7965a0ef6c4218108b1b00afd7ead92be5f5f2847fb541e677b", false, ""},
-    {"90d9d3ff2f9452dfbae6d96b1559be1e", 10433, 507, "d55c865f6295c8a558ae7281e3ba8d48f44a0b0617df76bc3a3361c327f2b941", false, ""},
-    {"f9f9868d3d6050a2951bebb6623f6096", 10941, 597, "93b3aff2c4864a52fb64744cdcc76bb7086017a96bfe07aa4949d75d78fc35b6", false, ""},
-    {"c06d2f4074ae59afa6f7e65fd100589a", 11539, 627, "2a9eac7d0b43e08b2734a7ac8f6b64ec7a8f034d96f45fb67db64ccb3c5c1dc3", false, ""},
-    {"d9b8103673c55782afbc347b1582d5a7", 12167, 508, "856143b6f9f113214fd861939e48d3ce2b8aa8ece96695a39e1ddcde95f928a0", false, ""},
-    {"a798b50ca20d526c8ee47cf7e092ce91", 12676, 577, "caa3877de746f8ea176ced00ac2c735a3c0ada568f9fd8fd3de3a5d614fe022e", false, ""},
-    {"2eeb05e7ec9e52c3a317056335226e3e", 13254, 509, "8fc1110b674af8ef0d20ca2882ea7c918d108ee6a43376b946eee44bc06b9429", false, ""},
-    {"d8dbb9c6791c56aba4f44727f2d1a00b", 13764, 609, "4526c88bf0d1e3c2a0f3a7cc50c9415119f402d9a5034cc38d888656c854be39", false, ""},
-    {"2862d41fd7145316be0add3818a17b79", 14374, 711, "6a70a358238c47c9faf57aa5e031404339a6701859d9fb2c80f9dbcec42b4635", false, "\x03"},
-    {"e739d2140df95c3f84855e30e09ba77b", 15086, 613, "7cec85eba7129e0f70e5633957f09b0851eb4b5e267a556572324b42ab3bba64", false, "\x04"},
-    {"2d3e97c99aea551d99b2f4600185aa47", 15700, 614, "a76a348483fe3a45eb94a5167b66281d6968cb2ba2de93e1151c38c3b21bcd08", false, "\x03"},
-    {"10eaedeaac6a59b186cc736c842ab375", 16315, 644, "196715d23da5a8113527e14069618e1c8612c6987688ead3b2069c84d5b107cd", false, "\x05"},
-    {"ee7440b44e6c52839db863bb8e583d49", 16960, 503, "3b1bf737392d2317fb4de769d87b81b10d1ee7d12c088783f2856ebda87a5ea7", false, ""},
-    {"c3e8d840dee7533ab398294f03161eef", 17464, 638, "a51b9c8911e5caa6f8befcdc1af3129f994197996728c662cca113887c6fa944", false, "\x03"},
-    {"ed80ced1fd4657fba8718d1341d33f6e", 18103, 539, "93a3d9ce71e9b6095bf2163760317700c642e5de0e1e17eeab409b0d06ccc911", false, ""},
-    {"1c66edad99e35a90bfe621d95a16755e", 18643, 542, "d1c51d73c26265a46d53d0bad2ce38d7757875c5123cb3679981bd0e3b9d25d6", false, ""},
-    {"f7e6fe0880f557589542fda367176aa2", 19186, 512, "616f525608333b694dd6ddb2e698e5829fbdaebf509b79e4070c697a212c3cba", false, ""},
-    {"ee7e3dc7cf2e5b60850f20be84ab50d6", 19699, 553, "9f1b668d6ae0f297b51342dce3174abdf4db2573fefa658b779a09804cd39018", false, ""},
-    {"9b09501f977e58e2a34d38287bf45c6c", 20253, 543, "37f0fef9e858077f71959f218b57c5c88004397347844ebb18736cbfbac525f6", false, ""},
-    {"53331dea1d27545ab6bfd7f2f0f515d7", 20797, 543, "46bf918c9b2478c846d46dd64dd5ac821c3cfd817a9df27e8d0805943438e8ca", false, ""},
-    {"df02cdd415f8541d8ee8f471de3fad32", 21341, 509, "6c964ee1917d542e46766e25fe2a3fa84ee50fc849dababbac2c338f273c3501", false, ""},
-    {"628873b607015fd4b482ee538d8cd705", 21851, 522, "38b7390a84dabf5fcd74629d6741b20d58bacd9edded8166a2cc72f844d4738a", false, ""},
-    {"3c71e438ee625159a601db62cf2d0f5c", 22374, 506, "d52075bfd9b6ba150f2cd5d8bbffd485695ed6540570df1187f525123f02e80c", false, ""},
-    {"8436ff7adea95a228a90607206a9e26c", 22881, 541, "02f100c24bb388d7fc4de770b65070c746794e8fe580be8816b54e8791d345c7", false, ""},
-    {"5351a9ef285f5d85bd4e1cf80d840403", 23423, 644, "e91af3df3cfc7cad961ac8423262f6dea293898288cdd033f734f290e5ee80cb", false, "\x05"},
-    {"babe79ad371d5a22ba154fdf8a3af09b", 24068, 506, "2c0cde6d802da4a6da63d2f7de53b62542145b9c8ace5b3a106ce44e01d479dd", false, ""},
-    {"fcbd1bfbc3435d4089b2c164c4ae5aea", 24575, 516, "9c078e018cdff00940e148b43337902a1ed170600ba2a855f96c89d30d865c40", false, ""},
-    {"d095960440625a4d9ab4e7a9c3cbd3f9", 25092, 503, "27213076d1407e848d3b0d9906fdfa9d4d6bded071d13b336bb88ca09a329633", false, ""},
-    {"e00546471aee52aeac2da15ff571597c", 25596, 516, "55b4885f400f80e610cbf8c6a5db185dba769f74ea870772ca30fdc3ec770c89", false, ""},
-    {"805eb9e50fff5bc6a75b3834a87213f4", 26113, 508, "3e7425edf826f45b4b2acd0395359a2d510381000f99edeec73dd080538cc6f3", false, ""},
-    {"4dfad6e70bcd5685bd7f454852956c4b", 26622, 648, "9ca05955dd02ecdb9d836ab24b2793b44dcdc26ae13688f98e1bafb47ce128f8", false, "\x04"},
-    {"f3059aebacc456a8969ac99f113eecce", 27271, 540, "687b61282e0f448623481d31c59eeae42c0cdf60f9afef2f173a992d0cb63140", false, ""},
-    {"a8dd817ada185a39b80c5b8fc207baa6", 27812, 641, "8dfaba7e06bb494e65b389fa6cbc4c338c603e5c7006bc55267b0de434f51d66", false, "\x05"},
+    {"f8dbe4e76f9e5127b42016ea5e7724ee", 0, 679, "074ef50c896c32562ef959de8e70632e48ff32b0f4868028e615586b4a3eff0a", false, ""},
+    {"a771d84ba9f65abcb7330a055e71f578", 680, 537, "bf31c9535e4c29d932046d65e3c40a0403433f72c67344d4d86102888ba17027", false, ""},
+    {"5687125fb3ac507db5e8cd185d0e97cd", 1218, 551, "aa63451d6ee1955ba842400e6511c7e4488531d16360e6dd6a30fc06bd6cdad4", false, ""},
+    {"ab4e1fcbde4e5299a729f8b2a151ee95", 1770, 576, "b639f159d9578f96bc4b8d10cf08b05f8ac3121e4e68172a7592b871e1ab9a96", false, ""},
+    {"209020a26fe45397afd89249b3f4e14b", 2347, 542, "762b351fc6b656efcb5f604d337fdbd9ebe6f72cb898cffc931aa7895acd5502", false, ""},
+    {"c7e16e2e80a15248bb42c575f3a88bd8", 2890, 640, "f720e50dc468dd9777a75b2b3888a85f78288128f3e3d5ce0018379a98fcab1c", false, "\x03"},
+    {"2300c0b3453c5f8cb532ae03ed4d26e6", 3531, 612, "ee3832e229f85a27075eef276db363fd09715ca88e9ab011e4dca529c9809267", false, "\x03"},
+    {"b3f79adb77ef52b3b339e2a1231bbaf5", 4144, 610, "24a796811ecc452e058e3d7a1c945771f71e89d12037fe2725c23f5a985c0625", false, "\x03"},
+    {"2b1934d04e9054bb9d475d4be73deb0d", 4755, 576, "ab18ec572bdb2dace5b103462f6ac9551501f705911f9c1b9c3dd39434e36aa3", false, ""},
+    {"92bb19935b185d0f98fd3c6a10350778", 5332, 509, "e279c569c97ef9468a8f504f5a86339e48a4f0848810c39924b6e9c006da3261", false, ""},
+    {"2acdecc129395c109efd6014976580c1", 5842, 537, "457d44b473bf594090da1005b622027c33146cbcc147007ddee5a7ca8b94be09", false, ""},
+    {"c940150e399455a6bc013182e81bd4c9", 6380, 556, "6850e79cc411dd7416671404df4e4e28e39dfde63e527c0e446cd393dffda6c2", false, ""},
+    {"4910517ed0f856649c3ecfe4b56948fc", 6937, 598, "b56a404ac7a7a85b803b8c6e9ec5859ca14784c1f83aecefe6bbc0b198e46a29", false, ""},
+    {"6978706276de5e7c9f4a746da058eae4", 7536, 552, "5893e0afaa103ac0ff14ee342618a09c1df2acf752987d422401e8c577de0114", false, ""},
+    {"9313b79c11775ee488e63a9a3587cb84", 8089, 661, "ceaa7f80acbdf20bdfbe23cd3c56078a8f554deb19973829498771dc79e32b2b", false, "\x04"},
+    {"a009e17895b15003854802d2a76c4cfc", 8751, 572, "cb8a1b7bc58f43bd3bbeb255a63691d9badc11ee36b8c4ca4c6a89563882ce06", false, ""},
+    {"73655a9a150e52fdba420b8a933e97f8", 9324, 550, "967c026a5c7a6e2a11cc75ca1d520d9222e8f4f14fcb1f19ace11fb9c6b39a01", false, ""},
+    {"0c3b1b3ad5c55a1eb16162d0f8f43285", 9875, 593, "f1916585fba453f5e5998175a49a2337e6355db7cc4ee2f9791b575fb20b2876", false, ""},
+    {"90d9d3ff2f9452dfbae6d96b1559be1e", 10469, 507, "ff56c500260d4e0505ad2b5a5e15bffe5204e5784e52857e3d85d8399a740420", false, ""},
+    {"5562a607e4dd54ffbdaf87da7ebdd442", 10977, 554, "fd97e14241a20e0e9ac55f9dcf915d3fad39f548b863ca7111ee79f528ada375", false, ""},
+    {"31fc068654cd56ff8b2904e0382d8d78", 11532, 595, "8597eb37add9eea6915ef0168f0cef411417938d0948c4ec16a59f7ec86b63b5", false, ""},
+    {"d9b8103673c55782afbc347b1582d5a7", 12128, 508, "aabecdd21f0ad1eabaa4e2b5a253edb00f3e4d38e3018ec0fdcbeb5f0b7a4ec2", false, ""},
+    {"a798b50ca20d526c8ee47cf7e092ce91", 12637, 577, "6228931fe95dbf8ea8649ba992ace84625f0d83714700b17f12e66da44ddbb05", false, ""},
+    {"2eeb05e7ec9e52c3a317056335226e3e", 13215, 509, "a50f3ed7d1689eeedf097e263c003ca8c6c2d5aa1cbae5bbcaf52b80639b579e", false, ""},
+    {"d8dbb9c6791c56aba4f44727f2d1a00b", 13725, 609, "8a7f7be444caa19e3d2d3c034cf8d6417660d7a5a83acd71051c5d2539b1b431", false, ""},
+    {"2862d41fd7145316be0add3818a17b79", 14335, 711, "5c3a4d8bd7e6f5fa7047129fbd87d184ac25ebe75d20d7f448d5c04624f64f3e", false, "\x03"},
+    {"e739d2140df95c3f84855e30e09ba77b", 15047, 613, "15d1745ca93848d77f7e546e3b027fa467142cdc299423b6c8fcdbbf45474e1c", false, "\x04"},
+    {"2d3e97c99aea551d99b2f4600185aa47", 15661, 614, "f43ee3fdc58311f1052b5bb031caf39d25a2643e7114fdcb92a223fc236138ab", false, "\x03"},
+    {"10eaedeaac6a59b186cc736c842ab375", 16276, 644, "c86857f83aca7c200e11d22d036a222d4e3ed5d596ab094dad2c8caa85988874", false, "\x05"},
+    {"ee7440b44e6c52839db863bb8e583d49", 16921, 503, "52ab1e8bbb4c665bd1b2224594814a0b040a10ba52e7c58f943a24b9835c3f81", false, ""},
+    {"170dfc4c3b545c1b8ce6fa7d7486e74a", 17425, 643, "818dc5ec3c3adaa3987f2de9c108d18003c3fcb1ffe7cf0a30d82ee0e97fd02a", false, "\x03"},
+    {"ed80ced1fd4657fba8718d1341d33f6e", 18069, 539, "b5dee53843d90f84de5485f1355a52a35718ebadf93c2996939c2408aa8b2dbc", false, ""},
+    {"1c66edad99e35a90bfe621d95a16755e", 18609, 542, "4b714e1973a1c92a7cfee3d074e0abc6a29f2d85ea78d5bbd031c622b327ebf4", false, ""},
+    {"f7e6fe0880f557589542fda367176aa2", 19152, 512, "3169e7a72403105e06159b0672f48e7173cba794f2ce96062895d5f6b6875e8f", false, ""},
+    {"ee7e3dc7cf2e5b60850f20be84ab50d6", 19665, 553, "7fb38ddb3816d52a43e0c52ac5fe39f5878e54058e4905b64fe486f6800c0f9b", false, ""},
+    {"746d09d3e05b58399ec24adb4aeab3a6", 20219, 564, "2878cf7f7cce9940b2d4e99ceeeaac6cc373bf13b5c7595616dee07cb3885c67", false, ""},
+    {"53331dea1d27545ab6bfd7f2f0f515d7", 20784, 543, "9f3393585a307d348c7071e44585223b442ba0b9e2605d93a8c4a44397576a73", false, ""},
+    {"df02cdd415f8541d8ee8f471de3fad32", 21328, 543, "a157203baad400e625fed44f9e761731ec0cbd77ad46dff8f773ef488a6e7c5a", false, ""},
+    {"3548452a5bc65c2d99789a5eda18271a", 21872, 560, "1e021ab118ce7396150ca8a8990a70205f547f1df07280f9678915e87696925e", false, ""},
+    {"3c71e438ee625159a601db62cf2d0f5c", 22433, 506, "7668f295dea57f795a55349943442f7012097bd76fc5ce0e58021c5bbe6c0cf9", false, ""},
+    {"8436ff7adea95a228a90607206a9e26c", 22940, 541, "492b3c2a4d44ccef7939298e97d021a19c9efaca18b2ab2256390143e3aa285c", false, ""},
+    {"5351a9ef285f5d85bd4e1cf80d840403", 23482, 644, "6ff27dd2da9165234fe3378b90d1416ede6feb101020c89c6d8ac3fe97a6fa43", false, "\x05"},
+    {"babe79ad371d5a22ba154fdf8a3af09b", 24127, 506, "72ba22e56de6778583fbb2cbabffa40c59a140df4bac5fd1ac317122d8ec8753", false, ""},
+    {"b090b73dde595866a32bf006bbcf5b40", 24634, 508, "ce51af95bfbca6e46161c8c9640b0f6531b122b3b40a3445dc4f189a71c7106b", false, ""},
+    {"0645330302c45b6bacb4f71016f69edf", 25143, 518, "27362bf9d12f98e20162a091d24de21b3a8813bc72b9526a66f6ff386f872508", false, ""},
+    {"e00546471aee52aeac2da15ff571597c", 25662, 516, "eca2c9837113c3feb5d3d8c61909fa3b38665bcf32721d41fe3f5abb869814da", false, ""},
+    {"f2a1fe331505553999497ea64d63a677", 26179, 523, "d3b4f7aff5f0e7622be7f8380aecf04e6ce723fd9f3c0d58b77bddc0598094a8", false, ""},
+    {"4dfad6e70bcd5685bd7f454852956c4b", 26703, 648, "bf8fb31eb885d81308847ff6f08567641e5a54d471b3ed6b7e43ea2b7f9f7c01", false, "\x04"},
+    {"f3059aebacc456a8969ac99f113eecce", 27352, 540, "7a64e918108490290d31c036b760d39031deec6359be24214810599f6e52af63", false, ""},
+    {"a8dd817ada185a39b80c5b8fc207baa6", 27893, 641, "86a965a9f2d4f48c0d3eed2f79c4d29e5eaa866970161248fb559feafcd55c85", false, "\x05"},
+    {"96096555f083536e9e7b03720122a1ea", 28535, 540, "915d15c5d3c377cf184179af940e4fc89aba0f7df28d485e6ca35a5d305c764a", false, ""},
 };
 inline constexpr Record examples[]{
-    {"3e92c4b9af6b5c748a3c5eaaf48a541a", 0, 762, "fdbbfbc587303a5cdcb2791c9b99258fa8caa03830e0bf0cbe18cec83b5d2236", false, "\x04\x08"},
-    {"4a63421b3e255b6eb9c62a10ca63ff51", 763, 1126, "481a3da6850020feef6e2ec641022151a7a7d60834763e809d2e909e79594e9c", false, "\x04\x09\x0d\x10\x15"},
-    {"f64cff3a0254533085a0ca2fd78c23e2", 1890, 1130, "104fb02c040e4904ffce16414af3fa376c86e16ab93bd22b8e83559711185a83", false, "\x04\x09\x0d\x10\x14"},
-    {"b187110118ff5292bdafbe2e134c265c", 3021, 998, "5738b61cdfbc4cbeca94ef0a9b65829852522d130ad6c4eb2e0798f750535b8a", false, "\x04\x08\x0c\x0f"},
-    {"5250eb767f6656069b6858117168a240", 4020, 1137, "444984e77b041ea0278eafba663ae44c0451b3d1f214686fa2360803b1c84e49", false, "\x04\x08\x0b\x12\x17"},
-    {"913b4543a6f250229fc545c17352eb60", 5158, 1664, "caf9ea4005498134caab481800fffb05bb31969c3cca0630d64f9b126c460b83", false, "\x06\x0b\x12\x17\x1c\x20\x24\x29\x2c"},
-    {"319fa4e88d2752a69d5b7c0e75039100", 6823, 1301, "b932c920bd9530616da27dd50bc2eaff117fbeee0ae17e36faf785fad2c150c1", false, "\x05\x0b\x10\x15\x19\x1d\x20"},
-    {"93624baa247b57fd84f551c7a9dbe99d", 8125, 1357, "e7e693cad42e1b78266d2bb9882a5f48118acf9a56741d2a73d38f6e9918a2c4", false, "\x03\x07\x0c\x10\x14\x18\x1d"},
-    {"f947ab74650b569d91c0321fcf723bdd", 9483, 962, "03515c2bf4d4bc34b59a26d8c25a8281f5482a1345e8cf7d6d1bab463e895b87", false, "\x04\x08\x0c\x11"},
-    {"0b4a931fbd9c525d8f35f578365bd731", 10446, 1001, "a1ab82fbd771aa7949a806c6259ddf6b76b6f0f88c3986d51269f2aadf35d39a", false, "\x03\x06\x0a\x0e"},
+    {"3e92c4b9af6b5c748a3c5eaaf48a541a", 0, 762, "c959ad3ead62fabf6451bf1f39838229d1df15157313d8a61d75f214c5d4410c", false, "\x04\x08"},
+    {"4a63421b3e255b6eb9c62a10ca63ff51", 763, 1126, "1e2846be577fb3ce5a0a079e458e10383a61d3d8b4c303e173a3a8e1eeb420a5", false, "\x04\x09\x0d\x10\x15"},
+    {"f64cff3a0254533085a0ca2fd78c23e2", 1890, 1130, "278146748c7722a8a508a4aaba9cb50eb3ffa43a21907f8ca0c1b36bfd0dd3e8", false, "\x04\x09\x0d\x10\x14"},
+    {"b187110118ff5292bdafbe2e134c265c", 3021, 998, "2007163ab10b1432e23c849869dae92d2a272f9bae1e1c264f6d4f9e4a206d10", false, "\x04\x08\x0c\x0f"},
+    {"5250eb767f6656069b6858117168a240", 4020, 1137, "f99b6980edc2cae43f33dc4342752311f2db9e3c57ff467e669764b631333fc8", false, "\x04\x07\x0a\x11\x16"},
+    {"913b4543a6f250229fc545c17352eb60", 5158, 1664, "79a4172d295ce7af78facd942bd9a5fe2141d28ae30bebdad2338950a6bd1c78", false, "\x06\x0b\x12\x17\x1c\x20\x24\x29\x2c"},
+    {"319fa4e88d2752a69d5b7c0e75039100", 6823, 1371, "7a8f1cdf1d1e6f21db265b5225ea94c4bf0d210846bb7534700485b68e4e791e", false, "\x05\x0b\x10\x15\x19\x1d\x20"},
+    {"93624baa247b57fd84f551c7a9dbe99d", 8195, 1357, "4bbf7f80fa4062d406220e7c04fe892d4f986b02e04b9cd0b13940e422481ccb", false, "\x03\x07\x0c\x10\x14\x18\x1d"},
+    {"2cecdff0653e5320bb2a7152f58df951", 9553, 1094, "e6d4a69d13811074d11e85509a5d8a675881364941c245189b64a5a0aa69017e", false, "\x04\x08\x0c\x11\x16"},
+    {"0b4a931fbd9c525d8f35f578365bd731", 10648, 998, "fa32e01df623b0852f86ac7bec7de85f9c91a9407a5ec695305872248273836c", false, "\x03\x06\x0a\x0e"},
 };
 }  // namespace bushuo::candidate
