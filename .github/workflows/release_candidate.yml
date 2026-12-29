@@ -4,11 +4,12 @@
 # release/v1.1.1-clean for `apps_version = 1.1.1`. Each release env is built
 # cold with the same pinned tooling as before, and the `release-candidate`
 # artifact holds:
-#   the 18 release files     firmware-x4-{g,gd}.bin, firmware-x4pro-{g,gd,p,pd,gp,gpd}.bin
+#   the 21 release files     firmware-x4-{g,gd}.bin, firmware-x4pro-{g,gd,p,pd,gp,gpd,gpdb}.bin
 #                            and their .factory.bin, plus the legacy firmware.bin
 #                            and firmware-x4pro.bin copies for devices on 1.0.1,
-#                            e3-host-evidence.json and post-launch-host-evidence.json (below)
-#   SHA256SUMS.txt           over those 18 files
+#                            e3-host-evidence.json and post-launch-host-evidence.json (below),
+#                            and bushuo-card-files.zip, the study files for the SD card
+#   SHA256SUMS.txt           over those 21 files
 #   provenance.json          commit, ref, run id/attempt, workflow ref, digests
 # and `x4pro-flash-support` (never published) holds the X4 Pro USB pieces
 # (bootloader.bin, partitions.bin, boot_app0.bin) of each X4 Pro build. The run
@@ -92,6 +93,9 @@ jobs:
             factory: true
           - env: x4pro-all-gh_release
             package: GPD
+            factory: true
+          - env: x4pro-all-bushuo-gh_release
+            package: GPDB
             factory: true
     steps:
       - uses: actions/checkout@v6

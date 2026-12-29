@@ -9,7 +9,8 @@
     "x4pro-p",
     "x4pro-pd",
     "x4pro-gp",
-    "x4pro-gpd"
+    "x4pro-gpd",
+    "x4pro-gpdb"
   ],
   "packages": {
     "x4-g": {
@@ -149,9 +150,25 @@
         "dogear-v3-q2-navigation",
         "dogear-no-writes"
       ]
+    },
+    "x4pro-gpdb": {
+      "board": "X4 Pro",
+      "install": "USB 4-region",
+      "level": "boot",
+      "checks": [
+        "install-bytes",
+        "boots",
+        "version-string",
+        "apps-exact",
+        "goto-opens",
+        "onpoint-opens",
+        "dogear-opens",
+        "bushuo-opens"
+      ]
     }
   },
   "checks": {
+    "bushuo-opens": "With the release's own bushuo folder on the card, \u4e0d\u8bf4 opens, shows one card and its answer, and returns to Home.",
     "install-bytes": "X4: the file on the card hashes to its SHA256SUMS.txt line before installing. X4 Pro: all four regions (bootloader 0x0, partitions 0x8000, boot_app0 0xe000, app 0x10000) report 'Hash of data verified.' with the candidate's pieces and app; NVS is never written.",
     "boots": "Boots to Home, with no reset loop.",
     "version-string": "Settings shows <version>-A<apps_version>-<PACKAGE>.",

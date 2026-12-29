@@ -29,8 +29,9 @@ Scripts: `scripts/release/candidate.py`, with the acceptance schema
 2. Dispatch **Compile Release Candidate** (`release_candidate.yml`) on that branch.
    It builds the release envs cold and fails unless:
    - every build reports `CrossPoint build version: <version>-<PACKAGE>`;
-   - the release is exactly the 16 firmware files below plus `e3-host-evidence.json` and
-     `post-launch-host-evidence.json` (§2a);
+   - the release is exactly the 18 firmware files below plus `e3-host-evidence.json`,
+     `post-launch-host-evidence.json` (§2a) and `bushuo-card-files.zip`;
+   - the 不说 study content is signed as reviewed, and `x4pro-gpdb` accepts exactly the files in the ZIP;
    - every host test passes on the run's own commit, and each required E3 host
      test (`hostCovered` in `acceptance-v1.json`) ran and passed, none skipped
      (the `e3-host-tests` job; its `e3-host-evidence.json` is a release file);
@@ -48,9 +49,11 @@ Scripts: `scripts/release/candidate.py`, with the acceptance schema
    | `x4pro-onpoint-dogear-gh_release` | `x4pro-pd` | `firmware-x4pro-pd.bin`, `.factory.bin` |
    | `x4pro-gh_release` | `x4pro-gp` | `firmware-x4pro-gp.bin`, `.factory.bin`, legacy `firmware-x4pro.bin` |
    | `x4pro-all-gh_release` | `x4pro-gpd` | `firmware-x4pro-gpd.bin`, `.factory.bin` |
+   | `x4pro-all-bushuo-gh_release` | `x4pro-gpdb` | `firmware-x4pro-gpdb.bin`, `.factory.bin` |
 
-   The package letters are `g` (GOTO), `p` (ON POINT) and `d` (DOGEAR, opt-in:
-   only an env whose own `custom_package` lists it; see `scripts/git_branch.py`).
+   The package letters are `g` (GOTO), `p` (ON POINT), `d` (DOGEAR) and `b` (不说). `d` and `b` are
+   opt-in: only an env whose own `custom_package` lists them has them; see
+   `scripts/git_branch.py`.
    This is the canonical package order everywhere: the tag, the acceptance
    record and the tooling.
 
@@ -93,6 +96,7 @@ never installed from microSD.
 | `x4pro-pd` | boot | the `x4pro-p` checks + `dogear-opens` |
 | `x4pro-gp` | full | `install-bytes boots version-string apps-exact goto-edition onpoint-opens tools-open book-reads settings-kept update-check` |
 | `x4pro-gpd` | full + DOGEAR | the `x4pro-gp` checks + the 12 DOGEAR checks |
+| `x4pro-gpdb` | boot | `install-bytes boots version-string apps-exact goto-opens onpoint-opens dogear-opens bushuo-opens` |
 
 The 12 DOGEAR checks, on both flagship DOGEAR builds:
 - `dogear-opens`;
@@ -155,7 +159,7 @@ applies to any release that uses it.
 | Package | Under `post-launch-maintenance` |
 |---|---|
 | `x4-gd`, `x4pro-gpd` (the DOGEAR flagships) | **physically accepted**, with exactly their §2 checks, except: the two production-503 checks are host-covered (below); `dogear-no-writes` becomes `dogear-no-writes-offline` (after the Wi-Fi-off fixture checks only, since an online run may rightly write the published issue); and **`dogear-online-current`** is added (below) |
-| `x4-g`, `x4pro-g`, `x4pro-gd`, `x4pro-p`, `x4pro-pd`, `x4pro-gp` | **CI-verified only**: the candidate run built them, checked their version strings, sums and factory images. They are recorded as `"verification": "ci"` with no checks, install or date, and are never described as physically accepted |
+| `x4-g`, `x4pro-g`, `x4pro-gd`, `x4pro-p`, `x4pro-pd`, `x4pro-gp`, `x4pro-gpdb` | **CI-verified only**: the candidate run built them, checked their version strings, sums and factory images. They are recorded as `"verification": "ci"` with no checks, install or date, and are never described as physically accepted |
 
 - **`dogear-online-current` (physical, each flagship, on the candidate bytes).** It isn't host-coverable, and it's never represented by CI or host evidence.
   1. With the device's own `/dogear` renamed aside (no `/dogear` on the card, as for E2), and online against real production, DOGEAR downloads the currently published issue.
@@ -165,7 +169,7 @@ applies to any release that uses it.
 
   Run it right after E2. Then place the R, Q1 and Q2 fixtures as in §2, and finally restore the device's own `/dogear`.
 - **Host evidence, for every candidate:** the `e3-host-tests` job also writes `post-launch-host-evidence.json` from the same JUnit report. It covers the host tests that replace the two production-503 checks (`hostCovered` in the maintenance schema). Two of them, `DogearPostLaunch.*`, chain the server's exact answer through classification, the SD cache and the screen rule. It fails closed exactly like E3's evidence: missing, failed, skipped or repeated tests mean no evidence, and therefore no candidate.
-- **The record** (`schema: crosspoint-acceptance-maintenance/1`) has the fixed `policy` and `authorization` wording, and all 8 packages in canonical order.
+- **The record** (`schema: crosspoint-acceptance-maintenance/1`) has the fixed `policy` and `authorization` wording, and all 9 packages in canonical order.
   - Each entry is bound to its file digest (and, on the X4 Pro, its pieces).
   - The flagships carry their checks, each `PASS`, and an `onlineIssue` (`issueId`, `issueSha256`: the published issue `dogear-online-current` verified). A CI-only entry that claims any physical field (checks, install, date, `onlineIssue`) is refused. So is a flagship that claims a host-covered or replaced check.
   - `hostCovered` carries both the candidate's E3 evidence and its post-launch evidence, unchanged.
@@ -176,7 +180,7 @@ applies to any release that uses it.
   ```
   acceptance-policy: post-launch-maintenance
   physically-accepted: x4-gd x4pro-gpd
-  ci-verified: x4-g x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp
+  ci-verified: x4-g x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpdb
   ```
   `parse-tag` refuses any other lists, and `publish` refuses a tag whose policy is not its record's. The draft's notes name the physically accepted and the CI-verified packages.
 
@@ -191,7 +195,7 @@ applies to any release that uses it.
    candidate-run: <run-id>
    candidate-commit: <candidate sha>
    candidate-sums-sha256: <sha256 of SHA256SUMS.txt>
-   physically-accepted: x4-g x4-gd x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpd
+   physically-accepted: x4-g x4-gd x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpd x4pro-gpdb
    acceptance-sha256: <from candidate.py acceptance>
    ```
 2. **Publish Release Draft** (`release.yml`) checks, before creating anything:
@@ -199,7 +203,7 @@ applies to any release that uses it.
    - the run is this repository's `release_candidate.yml` (by workflow id, and by path
      with any `@ref` suffix removed);
    - the run was dispatched on `release/v<apps_version>*` at exactly the tagged commit, and succeeded;
-   - every package was physically accepted, in canonical order (or, under §2a, exactly the two flagships, with the other six CI-verified);
+   - every package was physically accepted, in canonical order (or, under §2a, exactly the two flagships, with the other seven CI-verified);
    - the run's artifact matches the accepted digest.
 
    It then creates a **draft** from those files, never marked latest, and checks the

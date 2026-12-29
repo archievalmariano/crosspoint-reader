@@ -12,8 +12,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import candidate as c  # noqa: E402
@@ -106,6 +108,9 @@ class Base(unittest.TestCase):
         self.e3.write_bytes(evidence())
         self.post_launch = self.root / "post-launch-host-evidence.json"
         self.post_launch.write_bytes(post_launch())
+        study = patch.object(c, "study_files", lambda app: b"study files for " + app[:2])
+        study.start()
+        self.addCleanup(study.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -184,7 +189,7 @@ class AcceptanceTests(Base):
         self.assertEqual(code, 0, err)
         self.assertIn(f"acceptance-sha256: {digest}", out)
 
-    def test_exactly_the_eight_packages_once_each_in_order(self):
+    def test_exactly_the_nine_packages_once_each_in_order(self):
         pk = "packages"
         self.refused(lambda r: r[pk].pop(1))                                   # x4-gd missing
         self.refused(lambda r: r[pk].append(copy.deepcopy(r[pk][0])))          # duplicate
@@ -456,25 +461,55 @@ class E3HostEvidenceTests(Base):
         refused(lambda r: r["packages"][7]["checks"].update({e3: "PASS"}))
 
 
+class StudyFilesTests(unittest.TestCase):
+    TOOLS = c.ROOT / "tools/bushuo"
+
+    def test_only_a_reviewed_pack_that_the_app_accepts_is_packed(self):
+        pin = (c.ROOT / "src/activities/bushuo/CandidatePin.h").read_text(encoding="utf-8")
+        app = pin.encode()  # the image holds the same manifest digest
+        if json.loads((self.TOOLS / "candidate/pack.json").read_text())["editorial_status"] != "approved":
+            with self.assertRaisesRegex(c.Problem, "editorially pending"):
+                c.study_files(app)
+            with patch.dict(sys.modules), patch.object(sys, "path", [str(self.TOOLS), *sys.path]):
+                import pack
+                verify = pack.verify_pack
+                with patch.object(pack, "verify_pack", lambda m, b, require_reviewed=False: verify(m, b)):
+                    self.check(app)
+        else:
+            self.check(app)
+
+    def check(self, app):
+        data = c.study_files(app)
+        self.assertEqual(data, c.study_files(app))
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = archive.namelist()
+            self.assertIn("bushuo/active.json", names)
+            self.assertEqual(len(names), 12)
+            self.assertTrue(all(name.startswith("bushuo/") for name in names))
+        with self.assertRaisesRegex(c.Problem, "does not accept"):
+            c.study_files(b"another app")
+
+
 class AssembleTests(Base):
     def test_assembles_exactly_the_release(self):
         code, out, err = self.assemble()
         self.assertEqual(code, 0, err)
         self.assertEqual(sorted(p.name for p in self.out.iterdir()), sorted(c.release_files() + [c.SUMS, c.PROVENANCE]))
-        # 16 firmware files + e3-host-evidence.json + post-launch-host-evidence.json
-        self.assertEqual(len(c.release_files()), 18)
-        self.assertEqual(len([n for n in c.release_files() if n.endswith(".bin")]), 16)
+        # 18 firmware files, two host evidence files and the study files
+        self.assertEqual(len(c.release_files()), 21)
+        self.assertEqual(len([n for n in c.release_files() if n.endswith(".bin")]), 18)
         self.assertEqual((self.out / c.E3_EVIDENCE).read_bytes(), self.e3.read_bytes())
         self.assertEqual((self.out / c.POST_LAUNCH_EVIDENCE).read_bytes(), self.post_launch.read_bytes())
         self.assertEqual(c.packages(), ["x4-g", "x4-gd", "x4pro-g", "x4pro-gd", "x4pro-p", "x4pro-pd", "x4pro-gp",
-                                        "x4pro-gpd"])
+                                        "x4pro-gpd", "x4pro-gpdb"])
         self.assertEqual((self.out / "firmware.bin").read_bytes(), (self.out / "firmware-x4-g.bin").read_bytes())
         self.assertEqual((self.out / "firmware-x4pro.bin").read_bytes(),
                          (self.out / "firmware-x4pro-gp.bin").read_bytes())
         prov = json.loads((self.out / c.PROVENANCE).read_text())
         self.assertEqual((prov["commit"], prov["runId"], prov["sumsSha256"]), ("b" * 40, 42, self.sums_sha()))
         for env in ("x4pro-goto-gh_release", "x4pro-goto-dogear-gh_release", "x4pro-onpoint-gh_release",
-                    "x4pro-onpoint-dogear-gh_release", "x4pro-gh_release", "x4pro-all-gh_release"):
+                    "x4pro-onpoint-dogear-gh_release", "x4pro-gh_release", "x4pro-all-gh_release",
+                    "x4pro-all-bushuo-gh_release"):
             self.assertEqual(sorted(p.name for p in (self.support / env).iterdir()), sorted(c.FLASH_PIECES))
         self.assertFalse((self.support / "gh_release").exists())
         self.assertFalse((self.support / "x4-goto-dogear-gh_release").exists())
@@ -551,7 +586,7 @@ class VerifyDirTests(Base):
         self.assertIn("is not the candidate's piece", run("verify-dir", self.out, "--support", self.support)[2])
 
 
-ALL = "x4-g x4-gd x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpd"
+ALL = "x4-g x4-gd x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpd x4pro-gpdb"
 
 
 def tag_message(run_id=123456, commit="b" * 40, sums="a" * 64, accepted=ALL, acceptance="f" * 64, title="v1.2.0"):
@@ -569,8 +604,8 @@ class TagTests(unittest.TestCase):
 
     def test_every_package_must_be_physically_accepted_in_order(self):
         for accepted in ("x4-g x4pro-gp", "x4-g x4pro-g x4pro-p x4pro-gp", ALL.replace(" x4pro-pd", ""),
-                         ALL + " x4pro-d", ALL + " x4pro-gp", "x4-gd x4-g x4pro-g x4pro-gd x4pro-p x4pro-pd x4pro-gp x4pro-gpd",
-                         ALL.replace("x4pro-gpd", "x4pro-dgp"), ""):
+                         ALL + " x4pro-d", ALL + " x4pro-gp", ALL.replace("x4-g x4-gd", "x4-gd x4-g"),
+                         ALL.replace("x4pro-gpdb", "x4pro-bdgp"), ""):
             with self.assertRaises(c.Problem, msg=accepted):
                 c.parse_tag_message(tag_message(accepted=accepted))
 
@@ -1279,7 +1314,7 @@ class MaintenanceAcceptanceTests(Base):
         self.refused(text=text[:-1])
         self.refused(text="NaN")
 
-    def test_all_eight_packages_once_each_in_order(self):
+    def test_all_nine_packages_once_each_in_order(self):
         for drop in c.packages():
             self.refused(lambda r, d=drop: r["packages"].remove(entry(r, d)))
         self.refused(lambda r: r["packages"].reverse())
@@ -1631,7 +1666,7 @@ class MaintenancePublishTests(PublishBase):
         self.assertEqual(len(gh.patches), 1)
 
     def test_the_tag_policy_must_be_the_records(self):
-        # A full tag naming the maintenance record (all eight claimed physically accepted): refused.
+        # A full tag naming the maintenance record (all nine claimed physically accepted): refused.
         self.tag_text(tag_message(run_id=self.RUN_ID, commit=self.COMMIT, sums=self.sums_sha(),
                                   acceptance=self.maintenance_sha, title=self.TAG))
         self.assertIn("acceptance policy", self.refused())

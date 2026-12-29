@@ -30,13 +30,16 @@ import csv
 import datetime as dt
 import errno
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,7 +49,8 @@ PROVENANCE = "provenance.json"
 
 # The release, one row per build, in the canonical package order: env, package
 # suffix (as in the version string), asset stem, has a .factory.bin (X4 Pro),
-# legacy copy for 1.0.1 devices. The `d` twins add DOGEAR to a package.
+# legacy copy for 1.0.1 devices. The `d` twins add DOGEAR to a package, `b` adds
+# Bu Shuo, whose study files for the SD card are STUDY_FILES.
 RELEASE = (
     ("gh_release", "G", "firmware-x4-g", False, "firmware.bin"),
     ("x4-goto-dogear-gh_release", "GD", "firmware-x4-gd", False, None),
@@ -56,7 +60,9 @@ RELEASE = (
     ("x4pro-onpoint-dogear-gh_release", "PD", "firmware-x4pro-pd", True, None),
     ("x4pro-gh_release", "GP", "firmware-x4pro-gp", True, "firmware-x4pro.bin"),
     ("x4pro-all-gh_release", "GPD", "firmware-x4pro-gpd", True, None),
+    ("x4pro-all-bushuo-gh_release", "GPDB", "firmware-x4pro-gpdb", True, None),
 )
+STUDY_FILES = "bushuo-card-files.zip"
 # Which checks each package's physical acceptance must record (docs/RELEASING.md).
 ACCEPTANCE_SCHEMA = ROOT / "scripts" / "release" / "acceptance-v1.json"
 # The X4 Pro USB pieces, written at their offsets; NVS is never written.
@@ -108,7 +114,7 @@ E3_HOST_TESTS = (
 
 # Post-launch maintenance acceptance (docs/RELEASING.md 2a): one fixed
 # alternative to crosspoint-acceptance/1, which stays exactly as it is. The two
-# DOGEAR flagships are physically accepted; the other six packages are
+# DOGEAR flagships are physically accepted; the other seven packages are
 # CI-verified only and claim no physical check. Production can no longer answer
 # 503 "nothing published" (DOGEAR has launched) and a candidate build cannot be
 # pointed elsewhere, so the two v1 checks that needed it are host-covered by the
@@ -121,8 +127,8 @@ MAINTENANCE_POLICY = "post-launch-maintenance"
 FULL_POLICY = "full"  # crosspoint-acceptance/1: every package physically accepted
 MAINTENANCE_AUTHORIZATION = (
     "The owner authorizes post-launch maintenance acceptance for this release: x4-gd and x4pro-gpd are physically "
-    "accepted; x4-g, x4pro-g, x4pro-gd, x4pro-p, x4pro-pd and x4pro-gp are CI-verified only and not physically "
-    "accepted.")
+    "accepted; x4-g, x4pro-g, x4pro-gd, x4pro-p, x4pro-pd, x4pro-gp and x4pro-gpdb are CI-verified only and not "
+    "physically accepted.")
 FLAGSHIPS = ("x4-gd", "x4pro-gpd")
 REPLACED_503 = ("dogear-e1-no-issue-yet", "dogear-v2-cache-503")
 NO_WRITES, NO_WRITES_OFFLINE = "dogear-no-writes", "dogear-no-writes-offline"
@@ -190,7 +196,7 @@ def package_name(stem: str) -> str:
 
 
 def release_files() -> list[str]:
-    names = [E3_EVIDENCE, POST_LAUNCH_EVIDENCE]
+    names = [E3_EVIDENCE, POST_LAUNCH_EVIDENCE, STUDY_FILES]
     for _env, _pkg, stem, factory, legacy in RELEASE:
         names.append(f"{stem}.bin")
         if factory:
@@ -268,6 +274,34 @@ def read_sums(data: bytes) -> dict:
     return sums
 
 
+def study_files(app: bytes) -> bytes:
+    """The SD card's /bushuo folder as a ZIP: the reviewed pack that this app image accepts."""
+    tools = ROOT / "tools" / "bushuo"
+    sys.path.insert(0, str(tools))
+    try:
+        import candidate_pin
+        import pack
+
+        manifest, blobs = pack.make_pack(tools / "candidate")
+        pack.verify_pack(manifest, blobs, require_reviewed=True)
+        pin = (ROOT / "src" / "activities" / "bushuo" / "CandidatePin.h").read_text(encoding="utf-8")
+        require(candidate_pin.render(tools / "candidate") == pin, "CandidatePin.h does not match the study pack")
+        require(sha256(pack.encode_json(manifest)).encode("ascii") in app, "the app does not accept this study pack")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "bushuo"
+            pack.write_pack(root, manifest, blobs)
+            data = io.BytesIO()
+            with zipfile.ZipFile(data, "w") as archive:
+                for path in sorted(p for p in root.rglob("*") if p.is_file()):
+                    info = zipfile.ZipInfo(path.relative_to(tmp).as_posix(), (1980, 1, 1, 0, 0, 0))
+                    archive.writestr(info, path.read_bytes())
+        return data.getvalue()
+    except ValueError as err:
+        raise Problem(f"study files: {err}") from None
+    finally:
+        sys.path.remove(str(tools))
+
+
 def assemble(args) -> None:
     builds, out, support = Path(args.builds), Path(args.out), Path(args.support)
     require(not out.exists() and not support.exists(), "output directories must not exist yet")
@@ -301,6 +335,7 @@ def assemble(args) -> None:
     check_post_launch_evidence_bytes(post_launch, load_maintenance_schema(), repository=args.repository,
                                      commit=args.commit, run=int(args.run_id))
     files[POST_LAUNCH_EVIDENCE] = post_launch
+    files[STUDY_FILES] = study_files(files["firmware-x4pro-gpdb.bin"])
     require(sorted(files) == release_files(), "assembled files are not exactly the release files")
     out.mkdir(parents=True)
     for name, data in support_files.items():
@@ -726,7 +761,7 @@ CI_ENTRY_KEYS = ("package", "env", "board", "file", "sha256", "verification")
 def check_maintenance_acceptance(record, m: dict, v1: dict, sums_bytes: bytes, prov: dict) -> None:
     """A crosspoint-acceptance-maintenance/1 record: bound to the candidate like a
     v1 record; the flagships physically accepted with exactly their maintenance
-    checks, each PASS; the other six CI-verified only, claiming no physical check;
+    checks, each PASS; the other seven CI-verified only, claiming no physical check;
     and the candidate's own E3 and post-launch host evidence."""
     exact_keys(record, MAINTENANCE_RECORD_KEYS, "acceptance record")
     require(record["schema"] == MAINTENANCE, f"record schema is not {MAINTENANCE}")
@@ -875,7 +910,7 @@ def parse_tag_message(text: str) -> dict:
 def parse_maintenance_tag_fields(fields: dict) -> dict:
     """A post-launch maintenance tag: the five fields plus acceptance-policy and
     ci-verified, each once; the flagships physically accepted and exactly the
-    other six CI-verified, each in canonical order."""
+    other seven CI-verified, each in canonical order."""
     expected = TAG_FIELDS + MAINTENANCE_TAG_FIELDS
     missing = [k for k in expected if k not in fields]
     require(not missing, f"tag message lacks {', '.join(missing)}")

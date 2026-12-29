@@ -1,8 +1,8 @@
 {
   "schema": "crosspoint-acceptance-maintenance/1",
   "policy": "post-launch-maintenance",
-  "comment": "Post-launch maintenance acceptance of a release candidate (docs/RELEASING.md 2a), a fixed alternative to crosspoint-acceptance/1 (acceptance-v1.json, unchanged). The two DOGEAR flagships are physically accepted, including dogear-online-current (the published issue downloaded from production on the candidate bytes); the other six packages are CI-verified only and claim no physical check. The two production-503 checks are host-covered with the candidate's own post-launch-host-evidence.json. Read by scripts/release/candidate.py.",
-  "authorization": "The owner authorizes post-launch maintenance acceptance for this release: x4-gd and x4pro-gpd are physically accepted; x4-g, x4pro-g, x4pro-gd, x4pro-p, x4pro-pd and x4pro-gp are CI-verified only and not physically accepted.",
+  "comment": "Post-launch maintenance acceptance of a release candidate (docs/RELEASING.md 2a), a fixed alternative to crosspoint-acceptance/1 (acceptance-v1.json, unchanged). The two DOGEAR flagships are physically accepted, including dogear-online-current (the published issue downloaded from production on the candidate bytes); the other seven packages are CI-verified only and claim no physical check. The two production-503 checks are host-covered with the candidate's own post-launch-host-evidence.json. Read by scripts/release/candidate.py.",
+  "authorization": "The owner authorizes post-launch maintenance acceptance for this release: x4-gd and x4pro-gpd are physically accepted; x4-g, x4pro-g, x4pro-gd, x4pro-p, x4pro-pd, x4pro-gp and x4pro-gpdb are CI-verified only and not physically accepted.",
   "packageOrder": [
     "x4-g",
     "x4-gd",
@@ -11,7 +11,8 @@
     "x4pro-p",
     "x4pro-pd",
     "x4pro-gp",
-    "x4pro-gpd"
+    "x4pro-gpd",
+    "x4pro-gpdb"
   ],
   "packages": {
     "x4-g": {
@@ -91,6 +92,10 @@
         "dogear-v3-q2-navigation",
         "dogear-no-writes-offline"
       ]
+    },
+    "x4pro-gpdb": {
+      "board": "X4 Pro",
+      "verification": "ci"
     }
   },
   "checks": {
