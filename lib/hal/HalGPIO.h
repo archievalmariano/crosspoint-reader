@@ -139,6 +139,10 @@ class HalGPIO {
   unsigned long lastTouchHeldMs() const;
   bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
   bool wasTouchActivity() const;
+#ifdef BUSHUO_ENABLED
+  // Any contact, also one the touch classifiers hide (several fingers, or suppressed).
+  bool isTouchContactDown() const { return inputMgr.isTouchPressed(); }
+#endif
 #ifdef CROSSPOINT_SERIAL_TEST_HOOKS
   // Serial test hook: touch down at normalized panel coordinates, held for
   // holdMs (at least this loop pass), then lifted as a tap.

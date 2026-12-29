@@ -50,6 +50,23 @@ class MappedInputManager {
   // Home-key actions so the next main-loop pass can dispatch them, while the
   // current action remains available for immediate Home cancellation.
   void update(bool deferHomeButtonAction = false) const;
+#ifdef BUSHUO_ENABLED
+  // What the last update() saw on the glass. Reading it changes no shared input
+  // state, so a screen can own its touches without one-shot events.
+  struct TouchSample {
+    uint32_t poll = 0;       // counts update() calls, so missed samples show
+    uint32_t at = 0;         // when the sample was taken
+    bool contact = false;    // any finger, also one the classifiers hide
+    bool longPress = false;  // reached the shared long-press time in this sample
+    bool back = false;       // released as a header Back tap or left-edge swipe
+    bool tapped = false;     // released as a tap, at x and y
+    uint32_t heldMs = 0;     // from the finger landing to this release
+    int x = 0, y = 0;
+  };
+  TouchSample touchSample() const;
+  // A Power click that has started may still become a Confirm.
+  bool isPowerConfirmPending() const;
+#endif
   bool powerSleepClick() const { return powerSleepFrame; }
   bool wasPowerSingleClick() const {
     return powerSingleClickFrame || (wasReleased(Button::Power) && wasShortPowerReleased());
@@ -188,6 +205,10 @@ class MappedInputManager {
   void rememberTouchHeldTime() const;
   void suppressNextRelease(Button button) const;
 
+#ifdef BUSHUO_ENABLED
+  mutable uint32_t pollCount_ = 0;
+  mutable uint32_t sampledAt_ = 0;
+#endif
   mutable RemoteButtonInput remoteInput;
   mutable HomeButtonInput homeButtonInput;
   mutable PowerButtonInput powerButtonInput;

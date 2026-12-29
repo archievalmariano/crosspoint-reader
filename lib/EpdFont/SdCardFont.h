@@ -48,6 +48,11 @@ class SdCardFont {
   // Supports v4 (multi-style) format.
   // Returns true on success.
   bool load(const char* path);
+#ifdef BUSHUO_ENABLED
+  // Optional verifier checks each newly opened handle and rewinds it.
+  using ReadVerifier = bool (*)(HalFile&, const void*);
+  bool loadChecked(const char* path, ReadVerifier verify = nullptr, const void* context = nullptr);
+#endif
 
   // Pre-read glyphs needed for the given UTF-8 text from SD card.
   // styleMask: bitmask of styles to prewarm (bit 0=regular, 1=bold, 2=italic, 3=bolditalic).
@@ -158,6 +163,13 @@ class SdCardFont {
   uint32_t contentHash() const { return contentHash_; }
 
  private:
+#ifdef BUSHUO_ENABLED
+  bool loadWithReadPolicy(const char* path, bool checked);
+  bool openFontFile(const char* path, HalFile& file) const;
+  bool checkedReads_ = false;
+  ReadVerifier readVerifier_ = nullptr;
+  const void* readVerifierContext_ = nullptr;
+#endif
 #ifdef BOARD_HAS_PSRAM
   static constexpr size_t BITMAP_READ_BYTES = 16 * 1024;
   HalMemory::PsramBuffer bitmapReadBuffer_;

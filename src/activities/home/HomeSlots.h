@@ -28,7 +28,12 @@ constexpr int FLEX_CELLS = 4;
 // Fixed home rank for standalone apps. Future apps append here.
 constexpr AppId HOME_RANK[] = {AppId::Dogear, AppId::Goto, AppId::OnPoint};
 // Tools priority for spare cells.
+#ifdef BUSHUO_ENABLED
+// The candidate has Calculator's cell. Calculator is last, so More lists it.
+constexpr AppId TOOL_PRIORITY[] = {AppId::Bushuo, AppId::Calendar, AppId::Clock, AppId::Calculator};
+#else
 constexpr AppId TOOL_PRIORITY[] = {AppId::Calculator, AppId::Calendar, AppId::Clock};
+#endif
 // Standalone apps never fill every spare cell, so a configured service always
 // has a cell on Home (More lists apps only).
 static_assert(sizeof(HOME_RANK) / sizeof(HOME_RANK[0]) < FLEX_CELLS, "the service needs a spare cell");

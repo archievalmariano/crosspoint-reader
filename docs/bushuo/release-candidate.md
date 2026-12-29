@@ -1,0 +1,69 @@
+# 不说 release candidate on v1.7.0
+
+This branch puts the accepted M4.1 app into the normal v1.7.0 source tree. It
+replaces the overlay and the staged builds of the M4.1 branch. It is not a
+release: the version ends in `-RC` until the study content is approved.
+
+| Input | Identity |
+|---|---|
+| Base | v1.7.0, `ebb86c1dac1f89be323fb7afb308624e7fb474fd` |
+| App source | M4.1, `ac58c93231c540896746ab9cc66daf6aa6524bdd` (`tools/bushuo/m4`, `tools/bushuo/m3`) |
+| Study pack | `bushuo-beginner` 0.1.1, manifest `2d7eb8634fd8707919d1a627572b3e58ac963530357be8dc7d467b210bf5bf34` |
+
+## Build
+
+```sh
+pio run -e x4pro-all-bushuo-gh_release
+```
+
+The package letter `b` adds 不说. Only this X4 Pro environment lists it. It shows
+`2.1.0-A1.7.0-GPDB-RC`. In every other package the app's sources, code and
+strings are left out. The one change that remains there is a font lookup helper in
+`GfxRenderer.cpp`: 32 bytes more, same behavior. With the v1.7.0 `GfxRenderer`
+files put back, the GPD code is the v1.7.0 code except four assert line numbers.
+
+The app needs the study pack on the SD card. `tools/bushuo/pack.py build
+tools/bushuo/candidate <new folder>` writes the content of the card's `/bushuo`
+folder. The firmware accepts only the exact pack in `CandidatePin.h`. New content
+therefore needs a new firmware and a new `/bushuo` folder together. Without the
+folder, the app shows an error with Retry and Close.
+
+## Guarded test firmware and this build
+
+| Restriction in the test firmware | This build | Reason |
+|---|---|---|
+| Every SD card write is refused | Removed | The suite saves settings, reading positions and caches |
+| Every app flash and settings write is refused | Removed | Settings, update and boot selection need it |
+| USB Drive cannot take the card | Removed | Normal v1.7.0 function |
+| No automatic Wi-Fi at sleep, no Sync On Sleep, no Bluetooth, no plugin events | Removed | Normal v1.7.0 functions |
+| Firmware updates are off, uploads fail | Removed | A release must be updatable. The update check asks for the `gpdb` file |
+| `-BUSHUO-QUAL` version | Replaced by `-GPDB-RC` | The image must not look like a release |
+| ELF audit of the guards | Removed | It has nothing to check |
+
+Kept, because they protect the user and not the test:
+
+- 不说 opens files only for reading. It has no code that writes to the card or flash.
+- Each file is checked against its pinned SHA-256 before use, each record before display, and each font at every open.
+- The touch rules in [touch-only-decision.md](touch-only-decision.md).
+- Bounded memory: one PSRAM block, failure paths that return to an error screen, and full release at exit and sleep.
+- System Home from 不说 focuses the same entry as from other apps.
+- Unreviewed content is marked on Home, in practice and in About.
+
+## Changes to the app since M4.1
+
+1. Strings moved to `english.yaml`. Two messages now say "study files" instead of "candidate".
+2. `editoriallyApproved` in `CandidatePin.h` follows the pack's status. It selects the notice text. The version does the same from `pack.json`.
+3. The core moved to `src/activities/bushuo/core`. The saved-progress model there is used only by host tests. A firmware build has no way to construct it, and there is no storage port (M5).
+
+## Not verified
+
+This image has not run on a reader. The hardware session used the guarded test
+build. That session covers the app's screens, touch, speed and memory. It does not
+cover 不说 together with working card writes, Wi-Fi, Bluetooth or updates.
+
+## Before a release
+
+1. Finish [the editorial review](editorial-review.md), build the approved pack revision, and pin it.
+2. Set `apps_version`. Add the `x4pro-gpdb` package and the pack archive to `scripts/release/candidate.py`, the acceptance schema, `release_candidate.yml` and `docs/RELEASING.md`.
+3. Add user documentation and release notes, with the card folder and the credits.
+4. Follow `docs/RELEASING.md` with the owner's authorization for each step.

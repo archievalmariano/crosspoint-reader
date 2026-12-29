@@ -68,6 +68,11 @@ bool PdaHomeUi::appIcon(const AppId app, pda_icons::Icon& icon) {
     case AppId::Clock:
       icon = pda_icons::Icon::Clock;
       return true;
+#ifdef BUSHUO_ENABLED
+    case AppId::Bushuo:
+      icon = pda_icons::Icon::Bushuo;
+      return true;
+#endif
     case AppId::None:
       break;
   }

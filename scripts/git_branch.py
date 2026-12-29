@@ -12,6 +12,7 @@ environments set CROSSPOINT_VERSION in the ini.
 """
 
 import configparser
+import json
 import os
 import subprocess
 import sys
@@ -69,7 +70,7 @@ def get_git_short_sha(project_dir):
 
 
 # Suite environments declare `custom_package` in platformio.ini: one letter per
-# app they include (g = GOTO, p = ON POINT, d = DOGEAR). Each letter defines the
+# app they include (g = GOTO, p = ON POINT, d = DOGEAR, b = 不说). Each letter defines the
 # app's build flag; apps left out also have their sources excluded. Environments
 # without a package keep every app except the opt-in ones and get no suite
 # identity, except these, which still show the suite version string.
@@ -77,12 +78,14 @@ PACKAGE_APPS = {
     'g': ('GOTO_ENABLED', 'activities/goto'),
     'p': ('ON_POINT_ENABLED', 'activities/on_point'),
     'd': ('DOGEAR_ENABLED', 'activities/dogear'),
+    'b': ('BUSHUO_ENABLED', 'activities/bushuo'),
 }
 # Apps only an env that lists their letter gets (never implied by "no package").
-OPT_IN_APPS = ('d',)
+OPT_IN_APPS = ('d', 'b')
 # Build flags an app's letter requires in the env's build_flags.
 APP_REQUIRED_FLAGS = {
     'd': ('-DWOLFSSL_SHA384', '-DWOLFSSL_SP_384'),  # ${dogear.build_flags}
+    'b': ('-DFREEINK_DEVICE_X4PRO=1', '-DBOARD_HAS_PSRAM'),  # X4 Pro only
 }
 # Development envs without a package that still get the base-apps identity.
 # Upstream 2.1.0 extended its own development-env list with these boards.
@@ -123,6 +126,12 @@ def apply_package(env, package):
         env.Replace(SRC_FILTER=list(base) + excluded)
 
 
+def bushuo_is_approved(project_dir):
+    path = os.path.join(project_dir, 'tools', 'bushuo', 'candidate', 'pack.json')
+    with open(path, encoding='utf-8') as file:
+        return json.load(file)['editorial_status'] == 'approved'
+
+
 def get_crosspoint_option(project_dir, key, default):
     ini_path = os.path.join(project_dir, 'platformio.ini')
     if not os.path.isfile(ini_path):
@@ -158,6 +167,8 @@ def inject_version(env):
     version_string = f'{base_version}-A{apps_version}'
     if package:
         version_string += f'-{package.upper()}'
+    if 'b' in package and not bushuo_is_approved(project_dir):
+        version_string += '-RC'  # the study content still waits for editorial approval
     _define(env, 'CROSSPOINT_VERSION', version_string)
     print(f'CrossPoint build version: {version_string}')
 

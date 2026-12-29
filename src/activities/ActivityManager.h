@@ -108,6 +108,9 @@ class ActivityManager {
   void goToCalendar();
   void goToCalculator();
   void goToClock();
+#ifdef BUSHUO_ENABLED
+  void goToBushuo();
+#endif
   // Custom-app launcher; `focus` selects that app's row (first row when None or absent).
   // `homeService`: the service on the Modern PDA Home that opened More.
   void goToApps(AppId focus = AppId::None, std::optional<pda_home::Service> homeService = std::nullopt);

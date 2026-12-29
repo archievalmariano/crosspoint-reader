@@ -19,6 +19,9 @@ const char* gotoLabel() { return cachedCurrentIsTogo() ? tr(STR_TOGO) : tr(STR_G
 // Declaration order is irrelevant: rows are sorted by key in onEnter(). Each
 // app is present only when its package flag is built in (scripts/git_branch.py).
 constexpr app_catalog::AppDescriptor APP_TABLE[] = {
+#ifdef BUSHUO_ENABLED
+    {{AppId::Bushuo, "BUSHUO"}, [] { return tr(STR_BUSHUO_LAUNCHER); }, [] { activityManager.goToBushuo(); }, nullptr},
+#endif
     // The Tools set ships in every package, listed under its own heading.
     {{AppId::Calculator, "CALCULATOR", app_registry::AppGroup::Tools},
      [] { return tr(STR_CALCULATOR); },

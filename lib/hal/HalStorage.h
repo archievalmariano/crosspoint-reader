@@ -65,6 +65,10 @@ class HalStorage {
 
   bool openFileForRead(const char* moduleName, const char* path, HalFile& file);
   bool openFileForRead(const char* moduleName, const std::string& path, HalFile& file);
+#ifdef BUSHUO_ENABLED
+  enum class ReadOpenResult { Opened, AllocationFailed, Unavailable };
+  ReadOpenResult openFileForReadChecked(const char* moduleName, const char* path, HalFile& file);
+#endif
   bool openFileForWrite(const char* moduleName, const char* path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const std::string& path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const String& path, HalFile& file);

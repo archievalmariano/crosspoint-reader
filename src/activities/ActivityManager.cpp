@@ -494,6 +494,9 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
                activityName == "Dogear") {
       initialMenuItem = HomeMenuItem::APPS;
     }
+#ifdef BUSHUO_ENABLED
+    if (activityName == "Bushuo") initialMenuItem = HomeMenuItem::APPS;
+#endif
   }
   // EEGO A4: after a gray reader page, a fast refresh leaves the page ghosting
   // in Home's dithered areas.
@@ -681,3 +684,16 @@ void RenderLock::unlock() {
  *
  */
 bool RenderLock::peek() { return xQueuePeek(activityManager.renderingMutex, NULL, 0) != pdTRUE; };
+
+#ifdef BUSHUO_ENABLED
+#include "bushuo/BushuoActivity.h"
+
+void ActivityManager::goToBushuo() {
+  auto activity = makeUniqueNoThrow<BushuoActivity>(renderer, mappedInput);
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: Bushuo activity");
+    return;
+  }
+  replaceActivity(std::move(activity));
+}
+#endif

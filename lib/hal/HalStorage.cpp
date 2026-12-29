@@ -273,3 +273,19 @@ HalFile HalFile::openNextFile() {
 }
 bool HalFile::isOpen() const { return impl != nullptr && impl->file.isOpen(); }  // already thread-safe, no need to wrap
 HalFile::operator bool() const { return isOpen(); }
+
+#ifdef BUSHUO_ENABLED
+#include <new>
+
+HalStorage::ReadOpenResult HalStorage::openFileForReadChecked(const char* moduleName, const char* path, HalFile& file) {
+  std::unique_ptr<HalFile::Impl> impl(new (std::nothrow) HalFile::Impl(FsFile{}));
+  if (!impl) {
+    LOG_ERR(moduleName, "Read handle allocation failed (%zu bytes)", sizeof(HalFile::Impl));
+    return ReadOpenResult::AllocationFailed;
+  }
+  StorageLock lock;
+  if (!SDCard.openFileForRead(moduleName, path, impl->file)) return ReadOpenResult::Unavailable;
+  file = HalFile(std::move(impl));
+  return ReadOpenResult::Opened;
+}
+#endif

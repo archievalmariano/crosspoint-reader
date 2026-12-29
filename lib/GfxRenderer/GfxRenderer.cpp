@@ -304,6 +304,38 @@ void GfxRenderer::FrameBufferLoan::end() {
 
 bool GfxRenderer::isFontCacheScanning() const { return fontCacheManager_ && fontCacheManager_->isScanning(); }
 
+const EpdFontFamily* GfxRenderer::findFontFamily(int id) const {
+  const auto existing = fontMap.find(id);
+  if (existing != fontMap.end()) return &existing->second;
+#ifdef BUSHUO_ENABLED
+  if (const auto* entry = candidateFonts_.find(id)) return &entry->family;
+#endif
+  return nullptr;
+}
+
+#ifdef BUSHUO_ENABLED
+bool GfxRenderer::bindCandidateFonts(const void* owner, int cardId, SdCardFont& card, int bodyId, SdCardFont& body) {
+  const auto occupied = [this](int id) {
+    if (fontMap.contains(id) || sdCardFonts_.contains(id) || ttfFonts_.contains(id) || fallbackFontMap_.contains(id) ||
+        glyphFallbackIds_.contains(id))
+      return true;
+    for (const auto* links : {&fallbackFontMap_, &glyphFallbackIds_}) {
+      for (const auto& [key, value] : *links) {
+        if (value == id) return true;
+      }
+    }
+    return false;
+  };
+  auto* cardFace = card.getEpdFont();
+  auto* bodyFace = body.getEpdFont();
+  if (!cardFace || !bodyFace) return false;
+  return candidateFonts_.bind(owner, {cardId, &card, EpdFontFamily(32, cardFace)},
+                              {bodyId, &body, EpdFontFamily(16, bodyFace)}, occupied);
+}
+
+void GfxRenderer::unbindCandidateFonts(const void* owner) { candidateFonts_.unbind(owner); }
+#endif
+
 void GfxRenderer::insertFont(const int fontId, EpdFontFamily font) {
   auto result = fontMap.insert({fontId, font});
   if (!result.second) {
@@ -730,8 +762,8 @@ int GfxRenderer::getTextWidth(const int fontId, const char* text, const EpdFontF
   // Measure with the same font drawText would render with (see resolveTextFontId)
   // so wrapping, truncation and centering of non-Latin strings stay consistent.
   const int resolvedFontId = resolveTextFontId(fontId, text, style);
-  const auto fontIt = fontMap.find(resolvedFontId);
-  if (fontIt == fontMap.end()) {
+  const auto* family = findFontFamily(resolvedFontId);
+  if (!family) {
     LOG_ERR("GFX", "Font %d not found", resolvedFontId);
     return 0;
   }
@@ -742,12 +774,12 @@ int GfxRenderer::getTextWidth(const int fontId, const char* text, const EpdFontF
   // Redirected to the SD fallback: batch-load the string's glyphs so the
   // per-codepoint measurement loop below doesn't fault them in one SD read
   // at a time (#2725).
-  if (resolvedFontId != fontId || fontIt->second.hasGlyphFallback()) {
+  if (resolvedFontId != fontId || family->hasGlyphFallback()) {
     ensureSdGlyphsResident(resolvedFontId, renderedText, style, true);
   }
 
   int w = 0, h = 0;
-  fontIt->second.getTextDimensions(renderedText, &w, &h, style);
+  family->getTextDimensions(renderedText, &w, &h, style);
   return w;
 }
 
@@ -813,12 +845,12 @@ void GfxRenderer::drawVisualText(const int fontId, const int resolvedFontId, con
   const EpdFontFamily* smallFont = smallFontId != 0 ? &fontMap.find(smallFontId)->second : nullptr;
   bool prevFromSmallFont = false;
 
-  const auto fontIt = fontMap.find(resolvedFontId);
-  if (fontIt == fontMap.end()) {
+  const auto* family = findFontFamily(resolvedFontId);
+  if (!family) {
     LOG_ERR("GFX", "Font %d not found", resolvedFontId);
     return;
   }
-  const auto& font = fontIt->second;
+  const auto& font = *family;
   // Batch-load SD UI glyphs before the loop so a label uses one prewarm pass.
   if (resolvedFontId != fontId || font.hasGlyphFallback()) {
     ensureSdGlyphsResident(resolvedFontId, renderedText, style, false);
@@ -2653,13 +2685,13 @@ int GfxRenderer::drawScaledCodepoint(const int fontId, const uint32_t cp, const 
 }
 
 int GfxRenderer::getFontAscenderSize(const int fontId) const {
-  const auto fontIt = fontMap.find(fontId);
-  if (fontIt == fontMap.end()) {
+  const auto* family = findFontFamily(fontId);
+  if (!family) {
     LOG_ERR("GFX", "Font %d not found", fontId);
     return 0;
   }
 
-  return fontIt->second.getData(EpdFontFamily::REGULAR)->ascender;
+  return family->getData(EpdFontFamily::REGULAR)->ascender;
 }
 
 int GfxRenderer::getLineHeight(const int fontId) const {

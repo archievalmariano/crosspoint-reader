@@ -16,6 +16,10 @@ namespace fui = freeink::ui;
 
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
+#ifdef BUSHUO_ENABLED
+  ++pollCount_;
+  sampledAt_ = millis();
+#endif
   gpio.update();
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
@@ -521,6 +525,38 @@ bool MappedInputManager::consumeSuppressedRelease() const {
   suppressedReleaseButtons &= ~released;
   return released != 0;
 }
+
+#ifdef BUSHUO_ENABLED
+MappedInputManager::TouchSample MappedInputManager::touchSample() const {
+  TouchSample s;
+  s.poll = pollCount_;
+  s.at = sampledAt_;
+  s.contact = gpio.isTouchContactDown();
+  float nx = 0.0f;
+  float ny = 0.0f;
+  s.longPress = gpio.wasTouchLongPress(nx, ny);
+  s.heldMs = gpio.lastTouchHeldMs();
+  // wasScreenTapped() and wasBackGesture() would store the contact's duration for
+  // the next key press. The same geometry is read here without that.
+  int endX = 0;
+  int endY = 0;
+  if (gpio.wasTouchTap(nx, ny)) {
+    renderer.tapToLogical(nx, ny, s.x, s.y);
+    s.tapped = true;
+    s.back = HeaderBackTapTarget::contains(s.x, s.y);
+  } else if (int x = 0, y = 0; decodeSwipe(x, y, endX, endY)) {
+    s.back =
+        fui::edgeSwipe(fui::ScreenEdge::Left, x, y, endX, endY, renderer.getScreenWidth(), renderer.getScreenHeight());
+  }
+  return s;
+}
+
+bool MappedInputManager::isPowerConfirmPending() const {
+  return (SETTINGS.shortPwrBtn == CrossPointSettings::PWR_CONFIRM ||
+          SETTINGS.doublePwrBtn == CrossPointSettings::PWR_CONFIRM) &&
+         (isPowerHeld() || isPowerClickPending());
+}
+#endif
 
 bool MappedInputManager::isPressed(const Button button) const { return mapButton(button, &HalGPIO::isPressed); }
 

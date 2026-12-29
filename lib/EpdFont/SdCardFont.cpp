@@ -30,6 +30,12 @@ static_assert(sizeof(EpdUnicodeInterval) == 12, "EpdUnicodeInterval must be 12 b
 static_assert(sizeof(EpdKernClassEntry) == 3, "EpdKernClassEntry must be 3 bytes to match .cpfont file layout");
 static_assert(sizeof(EpdLigaturePair) == 8, "EpdLigaturePair must be 8 bytes to match .cpfont file layout");
 
+#ifdef BUSHUO_ENABLED
+#define SDCF_OPEN_FONT(owner, path, file) (owner).openFontFile(path, file)
+#else
+#define SDCF_OPEN_FONT(owner, path, file) Storage.openFileForRead("SDCF", path, file)
+#endif
+
 namespace {
 
 // FNV-1a hash for content-based font ID generation
@@ -335,7 +341,7 @@ bool SdCardFont::loadStyleLigatures(PerStyle& s) {
   }
 
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+  if (!SDCF_OPEN_FONT(*this, filePath_, file)) {
     LOG_ERR("SDCF", "Failed to open .cpfont for ligatures: %s", filePath_);
     return false;
   }
@@ -448,7 +454,7 @@ bool SdCardFont::buildMiniKernMatrix(PerStyle& s, const uint32_t* codepoints, ui
   }
 
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+  if (!SDCF_OPEN_FONT(*this, filePath_, file)) {
     LOG_ERR("SDCF", "Failed to open .cpfont for mini kern: %s", filePath_);
     freeStyleMiniKern(s);
     return false;
@@ -670,7 +676,7 @@ bool SdCardFont::loadShapingBlob(void* ctx, ComplexShaper::Blob* out) {
   const auto* octx = static_cast<OverflowContext*>(ctx);
   const PerStyle& s = octx->self->styleData(octx->styleIdx);
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", octx->self->filePath_, file)) {
+  if (!SDCF_OPEN_FONT(*octx->self, octx->self->filePath_, file)) {
     ComplexShaper::noteSourceUnavailable();
     return false;
   }
@@ -727,6 +733,29 @@ void SdCardFont::computeStyleFileOffsets(PerStyle& s, uint32_t baseOffset) {
 // --- Load ---
 
 bool SdCardFont::load(const char* path) {
+#ifdef BUSHUO_ENABLED
+  readVerifier_ = nullptr;
+  readVerifierContext_ = nullptr;
+  return loadWithReadPolicy(path, false);
+}
+
+bool SdCardFont::loadChecked(const char* path, ReadVerifier verify, const void* context) {
+  readVerifier_ = verify;
+  readVerifierContext_ = context;
+  const bool ready = loadWithReadPolicy(path, true);
+  if (!ready) freeAll();
+  return ready;
+}
+
+bool SdCardFont::openFontFile(const char* path, HalFile& file) const {
+  if (!checkedReads_) return Storage.openFileForRead("SDCF", path, file);
+  if (Storage.openFileForReadChecked("SDCF", path, file) != HalStorage::ReadOpenResult::Opened) return false;
+  return !readVerifier_ || readVerifier_(file, readVerifierContext_);
+}
+
+bool SdCardFont::loadWithReadPolicy(const char* path, bool checked) {
+  checkedReads_ = checked;
+#endif
   freeAll();
   if (strlen(path) >= sizeof(filePath_)) {
     LOG_ERR("SDCF", "Path too long (%zu bytes, max %zu)", strlen(path), sizeof(filePath_) - 1);
@@ -736,7 +765,7 @@ bool SdCardFont::load(const char* path) {
   filePath_[sizeof(filePath_) - 1] = '\0';
 
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", path, file)) {
+  if (!SDCF_OPEN_FONT(*this, path, file)) {
     LOG_ERR("SDCF", "Failed to open .cpfont: %s", path);
     return false;
   }
@@ -1157,7 +1186,11 @@ int SdCardFont::prewarm(TextGetter getter, const void* ctx, uint32_t textCount, 
     }
   }
 
-  // Always include the replacement character
+  // The checked caller supplies complete coverage for the requested text.
+  // Exact subsets can omit a fallback character without adding a false miss.
+#ifdef BUSHUO_ENABLED
+  if (!checkedReads_)
+#endif
   {
     bool hasReplacement = false;
     for (uint32_t i = 0; i < cpCount; i++) {
@@ -1461,7 +1494,7 @@ int SdCardFont::prewarmStyle(uint8_t styleIdx, const uint32_t* codepoints, uint3
             [&](uint32_t a, uint32_t b) { return mappings[a].globalIndex < mappings[b].globalIndex; });
 
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+  if (!SDCF_OPEN_FONT(*this, filePath_, file)) {
     LOG_ERR("SDCF", "Failed to reopen .cpfont for prewarm (style %u)", styleIdx);
     freeStyleMiniData(s);
     return static_cast<int>(cpCount);
@@ -1877,7 +1910,7 @@ int SdCardFont::fetchAdvancesForCodepoints(uint32_t* codepoints, uint32_t cpCoun
 
     // Open file once and read advanceX for each needed glyph.
     HalFile file;
-    if (!Storage.openFileForRead("SDCF", filePath_, file)) {
+    if (!SDCF_OPEN_FONT(*this, filePath_, file)) {
       LOG_ERR("SDCF", "buildAdvanceTable: failed to open .cpfont for style %u", si);
       continue;
     }
@@ -2114,7 +2147,7 @@ const EpdGlyph* SdCardFont::onGlyphMiss(void* ctx, uint32_t codepoint) {
 
   // Read glyph metadata into temporary
   HalFile file;
-  if (!Storage.openFileForRead("SDCF", self->filePath_, file)) {
+  if (!SDCF_OPEN_FONT(*self, self->filePath_, file)) {
     LOG_ERR("SDCF", "Overflow: failed to open .cpfont");
     return nullptr;
   }

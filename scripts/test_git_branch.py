@@ -27,8 +27,9 @@ def load_git_branch():
 
 gb = load_git_branch()
 WOLF = ("-DWOLFSSL_SHA384", "-DWOLFSSL_SP_384")
-APP_DIRS = {"g": "activities/goto", "p": "activities/on_point", "d": "activities/dogear"}
-FLAGS = {"g": "GOTO_ENABLED", "p": "ON_POINT_ENABLED", "d": "DOGEAR_ENABLED"}
+X4PRO = ("-DFREEINK_DEVICE_X4PRO=1", "-DBOARD_HAS_PSRAM")
+APP_DIRS = {"g": "activities/goto", "p": "activities/on_point", "d": "activities/dogear", "b": "activities/bushuo"}
+FLAGS = {"g": "GOTO_ENABLED", "p": "ON_POINT_ENABLED", "d": "DOGEAR_ENABLED", "b": "BUSHUO_ENABLED"}
 
 
 class FakeEnv(dict):
@@ -119,6 +120,19 @@ class PackageLetters(unittest.TestCase):
                 for f in missing:
                     self.assertIn(f, str(ctx.exception))
 
+    def test_b_is_x4_pro_only_and_marks_unapproved_content(self):
+        with self.assertRaises(ValueError):
+            build("gpdb", build_flags=WOLF)
+        approved = gb.bushuo_is_approved
+        self.addCleanup(setattr, gb, "bushuo_is_approved", approved)
+        for status, ending in ((False, "-GPDB-RC"), (True, "-GPDB")):
+            gb.bushuo_is_approved = lambda _, status=status: status
+            env = build("bdpg", build_flags=(*WOLF, *X4PRO))
+            self.assertApps(env, "gpdb")
+            self.assertEqual(env.define("CROSSPOINT_PACKAGE"), "gpdb")
+            self.assertTrue(env.define("CROSSPOINT_VERSION").endswith(ending))
+        self.assertNotIn("-RC", build("gpd", build_flags=WOLF).define("CROSSPOINT_VERSION"))
+
     def test_invalid_and_duplicate_letters_are_refused(self):
         for package in ("x", "gx", "g,p", "g p", "gg", "gdd", "dd", "ggp", "pp", "gpdg", "a", "gpd!"):
             with self.subTest(package=package), self.assertRaises(ValueError):
@@ -127,7 +141,7 @@ class PackageLetters(unittest.TestCase):
     def test_an_existing_source_filter_is_kept(self):
         env = build("g", src_filter=["+<*>", "-<foo/>"])
         self.assertEqual(env["SRC_FILTER"][:2], ["+<*>", "-<foo/>"])
-        self.assertEqual(set(env["SRC_FILTER"][2:]), {"-<activities/on_point/>", "-<activities/dogear/>"})
+        self.assertEqual(set(env["SRC_FILTER"][2:]), {"-<activities/on_point/>", "-<activities/dogear/>", "-<activities/bushuo/>"})
         env = build("g", src_filter="+<*> -<bar/>")
         self.assertEqual(env["SRC_FILTER"][0], "+<*> -<bar/>")
 
@@ -135,7 +149,7 @@ class PackageLetters(unittest.TestCase):
 # ---- platformio.ini: which envs carry DOGEAR --------------------------------
 
 DOGEAR_ENVS = {"default", "x4pro", "x4-goto-dogear-gh_release", "x4pro-goto-dogear-gh_release",
-               "x4pro-onpoint-dogear-gh_release", "x4pro-all-gh_release",
+               "x4pro-onpoint-dogear-gh_release", "x4pro-all-gh_release", "x4pro-all-bushuo-gh_release",
                # ON POINT dev-only builds of the x4pro-all-gh_release flagship; never released.
                "x4pro-all-capacity", "x4pro-all-capacity-bench", "x4pro-all-devtest",
                "x4pro-all-capacity-devtest"}
@@ -182,6 +196,13 @@ class IniEnvs(unittest.TestCase):
     def test_exactly_the_planned_envs_carry_d(self):
         with_d = {e for e in self.ini.envs() if "d" in self.ini.package(e)}
         self.assertEqual(with_d, DOGEAR_ENVS)
+
+    def test_only_the_full_x4_pro_suite_carries_b(self):
+        env = "x4pro-all-bushuo-gh_release"
+        self.assertEqual([e for e in self.ini.envs() if "b" in self.ini.package(e)], [env])
+        self.assertEqual(self.ini.package(env), "gpdb")
+        self.assertEqual(self.ini.flags(env), self.ini.flags("x4pro-all-gh_release"))
+        self.assertTrue(set(X4PRO) <= set(self.ini.flags(env)))
 
     def test_no_env_is_dogear_only(self):
         for env in self.ini.envs():

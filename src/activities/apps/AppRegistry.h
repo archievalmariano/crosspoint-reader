@@ -14,7 +14,19 @@
 
 // Stable app identity. `None` means "no app to focus" (e.g. Home -> Apps).
 // Values are never reordered: they are also the sort tie-breaker.
-enum class AppId : uint8_t { None, Goto, OnPoint, Calendar, Calculator, Clock, Dogear };
+enum class AppId : uint8_t {
+  None,
+  Goto,
+  OnPoint,
+  Calendar,
+  Calculator,
+  Clock,
+  Dogear
+#ifdef BUSHUO_ENABLED
+  ,
+  Bushuo
+#endif
+};
 
 namespace app_registry {
 
